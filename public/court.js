@@ -232,14 +232,19 @@ import {drawSprite} from './sprite.js'
       [.508,.60,.022,'blade'],
       [.615,.932,.018,'truss'],
       [.741,.675,.032,'slope'],
-      [narrow&&quiet?.947:.894,1,.036,'glass']
+      [narrow&&quiet?.947:.894,1,.036,'glass'],
+      [.036,.69,.023,'steps'],
+      [.237,.82,.028,'offset'],
+      [.397,.945,.020,'fins']
     ]
     for(const [i,[at,rise,span,kind]] of towers.entries()){
       if(narrow&&kind==='blade')continue
       const w=clamp(round(min(W*span*(narrow?1.48:1),height*span*4.15)),kind==='truss'?6:9,28)
       const h=round(height*rise),x=round(at*W-w*.5),y=bottom-h
-      const inset=kind==='glass'?round(w*.27):kind==='slope'?ceil(w*.54):kind==='blade'?ceil(w*.52):0
-      roof(quiet?rooftops.city:rooftops.court,kind,x+inset,y,w-inset-(kind==='glass'?2:0))
+      const inset=kind==='glass'?round(w*.27):kind==='slope'?ceil(w*.54):
+        kind==='blade'||kind==='offset'?ceil(w*.52):kind==='steps'?round(w*.29):0
+      const rightInset=kind==='glass'?2:kind==='steps'?inset:0
+      roof(quiet?rooftops.city:rooftops.court,kind,x+inset,y,w-inset-rightInset)
       const [edge,wall,light]=quiet?
         [quietPalette[5],quietPalette[3],quietPalette[1]]:(i%2===0?c.mid:c.far)
       let kept=0
@@ -247,9 +252,11 @@ import {drawSprite} from './sprite.js'
         if(pane[0]+pane[2]<=x||pane[0]>=x+w||pane[1]+pane[3]<y)facades[kept++]=pane
       }
       facades.length=kept
-      const pane=(dx,dy,width,size,color,hoverRadius=5)=>{
+      // Keep every window in the facade and ambient animation. Only a
+      // staggered selection lights up on hover, with a tighter halo.
+      const pane=(dx,dy,width,size,color,interactive)=>{
         box(dx,dy,width,size,color)
-        facades.push([dx,dy,width,size,hoverRadius])
+        facades.push([dx,dy,width,size,interactive?3:0])
       }
       if(kind==='grid'){
         // A flat square crown with a regular punched grid and double air floors.
@@ -262,8 +269,9 @@ import {drawSprite} from './sprite.js'
             box(x,Y+2,width,1,edge)
             Y+=4
           }
+          const stride=step===2?3:2
           for(let k=0;k<cols;k++){
-            pane(x+1+k*step,Y,step-1,step-1,hash(Y+k*17)>.76?wall:edge)
+            pane(x+1+k*step,Y,step-1,step-1,hash(Y+k*17)>.76?wall:edge,(k+j)%stride===0)
           }
         }
       }else if(kind==='truss'){
@@ -280,7 +288,24 @@ import {drawSprite} from './sprite.js'
         for(let j=0,Y=end;Y<bottom-3;Y+=3,j++){
           const band=j%8===0
           box(x,Y,w-1,band?2:1,band?edge:light)
-          if(!band)facades.push([x+1+floor(hash(Y)*(w-3)),Y+1,1,1])
+          if(!band)facades.push([x+1+floor(hash(Y)*(w-3)),Y+1,1,1,j%3?3:0])
+        }
+      }else if(kind==='steps'||kind==='fins'){
+        const stepped=kind==='steps'
+        for(let k=0;k<w;k++){
+          const distance=min(k,w-1-k)
+          const tier=stepped?(distance<round(w*.15)?2:distance<round(w*.29)?1:0):0
+          const start=y+round(tier*h*.09)
+          const rib=!stepped&&k%3===1
+          box(x+k,start,1,bottom-start,distance===0||rib?edge:k<w*.35?light:wall)
+          box(x+k,start,1,1,edge)
+          if(!distance||rib||stepped&&k%2===0)continue
+          for(let Y=y+3;Y<bottom-2;Y+=4){
+            if(Y<=start+1)continue
+            const slot=stepped?floor(k/2):floor(k*2/3)
+            const row=(Y-y-3)/4
+            pane(x+k,Y,1,stepped?1:2,hash(k+Y*19)>.54?edge:light,(slot+row)%(stepped?2:3)===0)
+          }
         }
       }else{
         // Faceted glass, a sloped roofline and offset upper stories.
@@ -297,11 +322,9 @@ import {drawSprite} from './sprite.js'
             if(Y<=y+start||k===0||k>=w-2)continue
             const v=hash(k*389+Y*59)
             if(v<=.27)continue
-            // Keep the glass texture and ambient lights intact. Stagger the
-            // interactive panes by floor so their halos leave dark gaps.
-            const offset=floor(hash(Y+91)*4)
-            const radius=kind!=='glass'?5:(k-1)%4===offset?3:0
-            pane(x+k,Y,1,1,v>.53?light:edge,radius)
+            const stride=kind==='glass'?4:2
+            const slot=kind==='glass'?k-1:floor(k/2)
+            pane(x+k,Y,1,1,v>.53?light:edge,slot%stride===floor(hash(Y+91)*stride))
           }
         }
         if(kind==='glass'){
@@ -700,7 +723,7 @@ import {drawSprite} from './sprite.js'
 
   // A loop with alternate routes out and back. Thin screens omit the blade.
   const route=['west','grid','midtown','low','blade','terrace','truss','slope',
-               'glass','slope','truss','blade','low','midtown']
+               'glass','slope','truss','blade','low','fins','midtown','offset','grid','steps']
   const sprite=runnerButton.querySelector('canvas')
   const pen=sprite.getContext('2d')
   let stop=0,trip=null,queued=false,face=1,runnerHover=false,autoAt=7
