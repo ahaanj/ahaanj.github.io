@@ -247,9 +247,9 @@ import {drawSprite} from './sprite.js'
         if(pane[0]+pane[2]<=x||pane[0]>=x+w||pane[1]+pane[3]<y)facades[kept++]=pane
       }
       facades.length=kept
-      const pane=(dx,dy,width,size,color)=>{
+      const pane=(dx,dy,width,size,color,hoverRadius=5)=>{
         box(dx,dy,width,size,color)
-        facades.push([dx,dy,width,size])
+        facades.push([dx,dy,width,size,hoverRadius])
       }
       if(kind==='grid'){
         // A flat square crown with a regular punched grid and double air floors.
@@ -296,7 +296,12 @@ import {drawSprite} from './sprite.js'
           for(let Y=y+3;Y<bottom-3;Y+=3){
             if(Y<=y+start||k===0||k>=w-2)continue
             const v=hash(k*389+Y*59)
-            if(v>.27)pane(x+k,Y,1,1,v>.53?light:edge)
+            if(v<=.27)continue
+            // Keep the glass texture and ambient lights intact. Stagger the
+            // interactive panes by floor so their halos leave dark gaps.
+            const offset=floor(hash(Y+91)*4)
+            const radius=kind!=='glass'?5:(k-1)%4===offset?3:0
+            pane(x+k,Y,1,1,v>.53?light:edge,radius)
           }
         }
         if(kind==='glass'){
@@ -654,7 +659,8 @@ import {drawSprite} from './sprite.js'
     }
     // Only windows close to the pointer light up. Fade the trail in place.
     if(reduce.matches || time-notice>=1)return
-    for(const [x,y,w,h] of facades){
+    for(const [x,y,w,h,hoverRadius=5] of facades){
+      if(!hoverRadius)continue
       let brightness=0
       for(let i=trail.length-1;i>=0;i--){
         const mark=trail[i], age=time-mark.t
@@ -666,7 +672,7 @@ import {drawSprite} from './sprite.js'
       }
       if(brightness<.12)continue
       ctx.globalAlpha=min(1,brightness*1.6)
-      if(brightness>.5)glow(x+1,y+1,5,'#ffb71c91')
+      if(brightness>.5)glow(x+1,y+1,hoverRadius,'#ffb71c91')
       box(x,y,w,h,small&&!dark?'#ffb513':'#fff068')
     }
     ctx.globalAlpha=1
