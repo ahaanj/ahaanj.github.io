@@ -958,7 +958,11 @@ import {drawSprite} from './sprite.js'
     W=round(bounds.width/unit)
     H=round(bounds.height/unit)
     if(W===sky.width && H===sky.height && ball)return
-    for(const canvas of [bg,buildings,sky,shots,skyline,roofLayer,blend]){canvas.width=W;canvas.height=H}
+    for(const canvas of [bg,buildings,sky,skyline,roofLayer,blend]){canvas.width=W;canvas.height=H}
+    // Half-size pixels for the guide. The ball and power bar still use whole court cells.
+    shots.width=W*2
+    shots.height=H*2
+    shots.getContext('2d').scale(2,2)
     const floorY=H-round(.022*H)
     deck=round(floorY-H*.15)
     base=round(floorY-H*.064)
@@ -1102,13 +1106,24 @@ import {drawSprite} from './sprite.js'
     hoop(t)
     dirty=false
   }
+  // Build a small stepped circle once, with a solid white core and a one-pixel rim.
+  const guideDot=document.createElement('canvas')
+  guideDot.width=guideDot.height=7
+  const ink=guideDot.getContext('2d')
+  for(const [row,width] of [3,5,7,7,7,5,3].entries()){
+    ink.fillStyle='#2c162cba'
+    ink.fillRect((7-width)/2,row,width,1)
+    if(row>0&&row<6){
+      ink.fillStyle='#fff'
+      ink.fillRect((9-width)/2,row,width-2,1)
+    }
+  }
   // Preview the same ballistic path as physics(), up to first contact.
   // Space dots by distance so the arc stays readable at its slowest point.
   function drawGuide(){
     if(power<8)return
     const [vx,vy]=velocity()
     const spacing=clamp(W*.016,6,10)
-    const dotRadius=unit>=3?1:1.45
     let prevX=home,prevY=base-R,travel=0,next=R+spacing*.78
     const initialY=base-R
     const end=-2*vy/g
@@ -1122,16 +1137,7 @@ import {drawSprite} from './sprite.js'
       prevX=x;prevY=y
       if(travel>=next){
         next+=spacing
-        if(y>=0){
-          ctx.beginPath()
-          ctx.arc(x,y,dotRadius+.82,0,PI*2)
-          ctx.fillStyle='#2c162cba'
-          ctx.fill()
-          ctx.beginPath()
-          ctx.arc(x,y,dotRadius,0,PI*2)
-          ctx.fillStyle='#fff'
-          ctx.fill()
-        }
+        if(y>=0)ctx.drawImage(guideDot,(floor(x*2)-3)/2,(floor(y*2)-3)/2,3.5,3.5)
       }
       if(crossedRim && x>left+R && x<right-R)break
     }
