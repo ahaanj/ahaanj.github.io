@@ -9,17 +9,17 @@ function ThemeToggle(){
  </button>
 }
 
-export function Header({room=false,demos=false}){
+export function Header({room=false}){
  const monogram=<svg width="40" height="32" viewBox="0 0 50 40" fill="none" stroke="currentColor" strokeWidth="6" aria-hidden><path d="M4 35 15 5h2l11 30M8 25h16M31 7h12v17q0 12-11 10"/></svg>
  return <header className="flex items-center justify-between">
   {room?<a className="brand" href="/" aria-label="Ahaan Jacob home">{monogram}</a>:
     <button className="brand" data-reveal="" aria-label="Replay landing page animation" title="Replay animation">{monogram}</button>}
   <nav className="flex items-center gap-6 sm:gap-9" aria-label="Main">
-   {['Experience','Projects','Demos','Gameroom','Contact'].map(label=>{
+   {['Experience','Projects','Jacob Tower','Gameroom','Contact'].map(label=>{
     const isRoom=label==='Gameroom'
-    return <a data-reveal={room?undefined:''} key={label}
-      aria-current={(demos?label==='Demos':room&&isRoom)?'page':undefined}
-      href={label==='Demos'?'/demos/':isRoom?'/gameroom/':(room?'/':'')+'#'+label.toLowerCase()}>{label}</a>
+    return <a data-reveal={room?undefined:''} key={label} aria-label={label}
+      aria-current={room&&isRoom?'page':undefined}
+      href={label==='Jacob Tower'?'/':isRoom?'/gameroom/':(room?'/simple/':'')+'#'+label.toLowerCase()}>{label==='Jacob Tower'?<span><span className="tower-first">Jacob </span>Tower</span>:label}</a>
    })}
    <ThemeToggle/>
   </nav>

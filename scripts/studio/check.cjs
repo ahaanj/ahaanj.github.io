@@ -1,7 +1,7 @@
 // Browser regression check. Run on the static export, never against a public site.
 const {chromium}=require('playwright-core')
 const assert=require('node:assert/strict')
-const site='http://127.0.0.1:4310'
+const site='http://127.0.0.1:'+Number(process.env.PORTFOLIO_TEST_PORT||4310)
 const timing=require('./timing.json')
 const fs=require('node:fs')
 const checks='node_modules/.studio/checks/'

@@ -12,6 +12,20 @@ The portfolio serves the finished H.264 films from `public/demos/`. The normal s
 
 The four new films use Remotion at 1920 × 1080 and 60 fps. The cursor, tap markers, framing, timing, score and sound cues are scripted. All browser previews are local to the current tab. The camera paths live in `Phantom.jsx`, `Dynamic.jsx` and `Interactive.jsx`. Update `timing.json` and `app/demos/catalog.ts` together when changing the edit.
 
+## Check the exported homepage
+
+The tower opens on Projects at `/`. Each project has a static address under `/projects/`. The same catalog powers the inline players at `/simple/`. Keep the original file keys stable for existing links such as `/demos/?watch=unimate`.
+
+Build the site with `SITE_URL` set to `https://ahaanjacob.com`. Serve the export with `npm run preview -- --listen tcp://127.0.0.1:4310`. Run these checks from the repository root in a second terminal with Chrome installed.
+
+```powershell
+npm.cmd ci --prefix scripts/studio
+node scripts/studio/homepage.cjs
+node scripts/studio/check.cjs
+```
+
+Set `PORTFOLIO_TEST_PORT` in the test terminal if you use another loopback port. The homepage checks cover project links, playback during the transition to 3D, unavailable WebGL, both motion settings, keyboard access, simple mode, original bookmarks and Gameroom. The second suite exercises the finished films and interactive previews.
+
 ## Rebuild on Windows
 
 Run these commands at the website root using Node 24, Chrome, PowerShell 7.6 with WPF, and Python with pypdfium2 and Pillow. The render scripts use a scratch directory in `node_modules/.studio`. Installing the root dependencies again may clear this directory.
@@ -44,4 +58,3 @@ For the flight log reader, provide a comma-separated .txt or .csv with this head
 ```text
 Time(ms),Heading,Roll,Pitch,Temp(C),Pressure(Pa),Altitude(m)
 ```
-

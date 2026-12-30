@@ -68,7 +68,7 @@ export default function Gameroom(){
    <Header room/>
    <section className="hero">
     <h1>Gameroom</h1>
-    <a href="/#top" className="back-home">← Back to portfolio</a>
+    <a href="/simple/#top" className="back-home">← Back to portfolio</a>
    </section>
    <div className="game-library">
     <section className="game-feature hoops" aria-label="Rooftop Hoops">

@@ -31,6 +31,17 @@ nav{color:var(--copy);letter-spacing:-.015em}
  header .brand svg{width:7vw}
  header .theme{width:7vw;margin-right:0}
 }
+@media(max-width:670px){
+ .landing header nav.flex{gap:1.8vw;font-size:clamp(10px,2.8vw,14px)}
+ .landing header{width:92%}
+ .landing header .brand svg,.landing header .theme{width:6vw}
+}
+@media(max-width:360px){
+ .landing header .tower-first{display:none}
+}
+@media(scripting:none){
+ .landing .theme,.project-links button{display:none}
+}
 .theme{display:grid;place-items:center;width:36px;height:36px;color:var(--ink);margin-right:-8px}
 .sun,[data-theme="dark"] .moon{display:none}
 [data-theme="dark"] .sun{display:block}

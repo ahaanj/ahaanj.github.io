@@ -13,7 +13,8 @@ import {bat,glow,paint,sky} from './art'
 import {furnish} from './study'
 import {inspection} from './inspection'
 
-export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(index:number)=>void,onLift:(index:number,ready:boolean)=>void,onLost:()=>void,onSwap:(phase:number,armour:boolean)=>void,onGear:(id:number)=>void,onView:(view:View)=>void){
+export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(index:number)=>void,onLift:(index:number,ready:boolean)=>void,onLost:()=>void,onSwap:(phase:number,armour:boolean)=>void,onGear:(id:number)=>void,onView:(view:View)=>void,
+ initialDisplay:()=>number,onFirstFrame:()=>void){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'})
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(46,1,.045,540)
  scene.background=new T.Color('#090e22')
@@ -102,7 +103,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  scene.traverse(obj=>{if(obj instanceof T.Light)obj.layers.enable(1)})
  const signalId=allBays.length
  const westId=signalId+1,eastId=signalId+2,firstBoard=eastId+1
- let armour=true,turn=0,spin=0,detail=false,closeUp=0
+ let armour=false,turn=0,spin=0,detail=false,closeUp=0
  let transition=0,phase=0,pending:boolean|null=null
  function gallery(value:boolean){
   if(value===armour||phase||rack.active||trip.view!=='room')return
@@ -127,7 +128,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  const smooth=(x:number)=>x*x*(3-2*x)
  let down:{pointerId:number,x:number,y:number,startX:number,startY:number,angle:number,height:number,turn:number}|null=null
  let frame=0,last=0,elapsed=0,yaw=0,pitch=0,zoom=1,hover=-1,paused=false
- let active=-1,requested=-1,progress=0,ready=false
+ let active=-1,requested=-1,progress=0,ready=false,firstFrame=true
  const aim=new T.Vector3(),target=new T.Vector3(),goal=new T.Vector3()
  function highlight(id:number){
   if(hover===id)return
@@ -182,7 +183,13 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  observer.observe(canvas);resize()
  function tick(now:number){
   frame=requestAnimationFrame(tick)
-  if(paused||document.hidden)return
+  if((paused&&!firstFrame)||document.hidden)return
+  if(firstFrame){
+   // A visitor may already have picked a project in the still while the scene loaded.
+   active=requested=initialDisplay()
+   ready=active>=0
+   progress=ready?1:0
+  }
   const moving=trip.walking||phase>0||active!==requested||active>=0&&!ready||rack.moving||trip.moving
   if(!dirty&&!moving&&(trip.view==='balcony'?now-last<(reduced.matches?40:16):reduced.matches||now-last<41))return
   const dt=Math.min(.145,(now-last)/1000)
@@ -234,7 +241,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   const opening=clamp(49/Math.min(1,cam.aspect/1.24),49,79)
   cam.fov=opening-arc*(narrow?9:10)
   cam.updateProjectionMatrix()
-  const distance=13.24*Math.max(1,.67/cam.aspect)
+  const distance=13.24*Math.max(1,.57/cam.aspect)
   const portrait=clamp((.69-cam.aspect)/.22,0,1)
   // Leave space for the fixed-height controls under the boots in landscape.
   const short=clamp((1110-canvas.clientHeight)/760,0,1)
@@ -290,7 +297,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
    })
    // Compress to numbered brass studs only when the full labels collide.
    const width=w<721?80:w<=915?125:165
-   const compact=(Math.abs(yaw)>.055||zoom>1.08||h<530)&&coords.some(([x,y],i)=>coords.some(([a,b],j)=>
+   const compact=(Math.abs(yaw)>.055||zoom>1.08||armour&&h<530)&&coords.some(([x,y],i)=>coords.some(([a,b],j)=>
     i!==j&&Math.abs(a-x)<width&&Math.abs(b-y)<(w<=720?36:46)))
    coords.forEach(([x,y],index)=>{
     const i=index+offset
@@ -300,6 +307,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
    })
   }
   rack.render(renderer,cam)
+  if(firstFrame){firstFrame=false;onFirstFrame()}
   dirty=change||brightness!==power
 
  }
@@ -334,18 +342,18 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  window.addEventListener('blur',clearMovement,opts)
  document.addEventListener('visibilitychange',clearMovement,opts)
  document.addEventListener('pointerlockchange',()=>{
-  if(locked()&&(trip.view!=='balcony'||trip.exiting)){releaseMouse();return}
+  if(locked()&&(paused||trip.view!=='balcony'||trip.exiting)){releaseMouse();return}
   host.classList.toggle('looking',locked())
   host.classList.remove('targeted')
   down=null;highlight(-1);dirty=true
   if(!locked())trip.clearInput()
  },opts)
  document.addEventListener('mousemove',e=>{
-  if(!locked()||!trip.free)return
+  if(paused||!locked()||!trip.free)return
   trip.pan(-e.movementX*.00245,-e.movementY*.00245);dirty=true
  },opts)
  window.addEventListener('keydown',e=>{
-  if(trip.view!=='balcony'||trip.exiting||e.ctrlKey||e.metaKey||e.altKey)return
+  if(paused||trip.view!=='balcony'||trip.exiting||e.ctrlKey||e.metaKey||e.altKey)return
   if(movement.includes(e.code)){
    trip.key(e.code,true);dirty=true;e.preventDefault()
   }else if(e.code==='KeyM'&&!e.repeat){mouseLook();e.preventDefault()}
@@ -448,9 +456,14 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   resetGear:()=>{rack.reset();dirty=true},
   zoomGear:(step:number)=>{rack.zoomBy(step);dirty=true},
   isInspecting:()=>detail,
-  focus:(id:number)=>{paused=id>=0;dirty=true;highlight(-1)},
+  pause:(value:boolean)=>{
+   paused=value;dirty=true
+   if(value){clearMovement();releaseMouse();highlight(-1)}
+  },
   destroy(){
    releaseMouse();observer.disconnect();events.abort();cancelAnimationFrame(frame)
+   host.classList.remove('looking','targeted')
+   pins.forEach(pin=>pin.classList.remove('compact','marked'))
    boards.dispose();water.dispose();deck.dispose();runoff.dispose();covers.forEach(c=>c.dispose())
    scene.traverse(m=>{
     if(m instanceof T.Mesh||m instanceof T.Points){
@@ -460,5 +473,3 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
    });renderer.dispose()
   }}
 }
-
-

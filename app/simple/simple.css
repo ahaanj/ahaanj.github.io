@@ -1,0 +1,16 @@
+.project{scroll-margin-top:28px}
+.project-date{font:var(--meta-size) var(--font-geist-mono),monospace;color:var(--mute)}
+.project-links,.inline-film{grid-column:1/-1}
+.project-links,.project-links button{display:flex;align-items:center;gap:20px}
+.project-links{color:var(--accent);font-size:14px;font-weight:550}
+.project-links button{gap:7px;padding:7px 0}
+.project-links button span{font-size:11px}
+.project-links :is(button,a):hover{color:var(--ink)}
+.inline-film{margin:6px 0 4px}
+.inline-film video{width:100%;aspect-ratio:16/9;border-radius:10px;background:black}
+.inline-film .chapters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:8px}
+.inline-film .chapters button{border-top:2px solid var(--line);font-size:clamp(11px,2vw,14px);padding:12px 3px;overflow-wrap:anywhere}
+.inline-film .chapters small{font:11px var(--font-geist-mono),monospace;display:block;color:var(--mute);margin-bottom:4px}
+.inline-film .chapters :is([aria-current],button:hover){border-color:var(--accent);color:var(--accent)}
+.inline-film .caption{font-size:14px;color:var(--mute)}
+.inline-film .film-caption a{display:none}

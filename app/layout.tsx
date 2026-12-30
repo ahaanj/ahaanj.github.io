@@ -8,6 +8,12 @@ export const metadata={metadataBase:new URL(origin||'https://ahaanjacob.com'),ti
 export default function Layout({children}:{children:React.ReactNode}){
  return <html lang="en" suppressHydrationWarning className={GeistSans.variable+' '+GeistMono.variable}>
  <head><script id="appearance" dangerouslySetInnerHTML={{__html:`
+    function openSection() {
+      if (location.pathname === '/' && ['#top','#experience','#projects','#contact'].includes(location.hash))
+        location.replace('/simple/' + location.search + location.hash)
+    }
+    openSection()
+    addEventListener('hashchange', openSection)
     try {
       if (localStorage.getItem('aj-theme') === 'dark') document.documentElement.dataset.theme = 'dark'
     } catch {}

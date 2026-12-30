@@ -319,7 +319,7 @@ export function pool(stone:T.Texture,random:()=>number){
   surface.position.y=uniforms.reference.value=Math.max(state.level,state.deck+.122)
   dirty=true
  }
- layout(true);level(cycle(1))
+ layout(false);level(cycle(1))
  return {surface,layout,level,ripples,noise,update(time:number,id:number,lift:number,wall:Waterline,changed:boolean,dt:number){
   uniforms.time.value=time;uniforms.choice.value=id
   uniforms.lift.value=lift

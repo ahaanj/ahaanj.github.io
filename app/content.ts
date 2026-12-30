@@ -28,15 +28,6 @@ export const experience:Item[] = [
  logo:'stem.png',link:'https://www.stemfellowship.org/',
  summary:'Rebuilt the website for 1,000+ active users.'}
 ]
-export const projects:Item[]=[
- {name:'UniMate',detail:'Winner at PivotHacks',date:'Sep 2026',summary:'A brain dump style student planner that turns spoken notes into organized tasks.',
- link:'https://github.com/rayanali2/pip-pivothacks'},
- {name:'Phantom',detail:'Winner at Ignition Hacks',date:'Aug 2026',summary:'An interactive map for auditing forest carbon projects with satellite data.',
- link:'https://github.com/DraxAgon/IgnitionHackv7'},
- {name:'Dynamic Bar',detail:'',date:'Windows 11',summary:'A compact desktop bar for timers, music controls and a teleprompter.',
- link:contacts[1][1]+'/dynamicbar'},
- {name:'Rocket Flight Computer',detail:'',date:'Jun 2025',summary:'An Arduino flight computer that records motion, air pressure and GPS data.'}
-]
 export const education=[
  ['University of Waterloo','Bachelor of Computer Science','2026 – 2031'],
  ['Wilfrid Laurier University','Bachelor of Business Administration','2026 – 2031']

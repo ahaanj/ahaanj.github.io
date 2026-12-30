@@ -88,10 +88,9 @@ export function platform(scene:T.Scene,stone:T.Texture){
   flow.update(state)
   return state
  }
- animate(1,true)
+ animate(1,false)
  function lift(id:number,offset:number){
   lids.forEach((lid,i)=>lid.position.y=i===id?offset:0)
  }
  return {animate,lift,dispose:flow.dispose}
 }
-
