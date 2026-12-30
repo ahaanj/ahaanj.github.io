@@ -1,0 +1,54 @@
+.lab-uni {
+ width:100%;min-height:100%;display:grid;place-items:center;color:#212638;
+ font:16px/1.38 "Segoe UI",sans-serif;letter-spacing:-.015em;
+ background:radial-gradient(ellipse at left bottom,#ffdfc7,transparent 59%),radial-gradient(circle at 90% 3%,#aaaee9,transparent 75%),#f7f3fb;
+}
+.lab-uni *{box-sizing:border-box}
+.lab-uni button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;transition:filter .2s}
+.lab-uni button:hover{filter:brightness(.91)}
+.u-layout{width:1030px;display:flex;justify-content:space-between;align-items:center;padding:23px 0}
+.u-story{width:527px}
+.u-wordmark{display:flex;align-items:center;gap:12px;font-size:24px;font-weight:650;letter-spacing:-.04em}
+.u-wordmark svg{width:46px}
+.u-quote{font:37px/1.27 Georgia,serif;letter-spacing:-.036em;margin:33px 0 25px;text-wrap:balance}
+.u-sub,.u-label{text-transform:uppercase;font:600 12px/1.4 "Segoe UI",sans-serif;letter-spacing:.105em;color:#5e6375}
+.u-device{width:354px;height:704px;background:#f9f7f3;border-radius:51px;border:9px solid #161721;box-shadow:0 0 0 2px #7e7e8c,0 0 0 4px #353547,14px 32px 60px #35326640,inset 0 0 0 1px #fff;position:relative;color-scheme:light}
+.u-status,.u-head,.u-strip,.u-rec,.u-chips,.u-slot{display:flex;align-items:center}
+.u-status{height:42px;justify-content:space-between;font-weight:650;font-size:13px;padding:0 24px 0 32px;letter-spacing:-.045em}
+.u-status i,.u-home{position:absolute;width:94px;height:24px;left:50%;transform:translateX(-50%);background:#161721;border-radius:99px}
+.u-home{width:109px;height:4px;bottom:9px}
+.u-body{padding:10px 18px}
+.u-head{justify-content:space-between;font-weight:700;font-size:22px;letter-spacing:-.035em;margin-bottom:15px}
+.u-head button{font:21px/1 "Segoe UI Symbol",sans-serif;border:1px solid #dfdfdf;border-radius:50%;width:36px;height:36px;background:white}
+.u-strip{border-radius:14px;padding:9px 12px;background:#edeefa;gap:8px;font-size:13px;font-weight:600;color:#424d97}
+.u-strip span{font-size:18px}
+.u-start,.u-heard{text-align:center;font-size:15px;color:#5e6375}
+.u-title{font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.035em;color:#212638;margin:10px 0}
+.u-start svg.pip,.u-heard svg.pip{display:block;width:166px;margin:37px auto 12px}
+.u-start .u-mic{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:#5763b3;box-shadow:0 0 0 12px #eaebfa;margin:44px auto 24px}
+.u-start button:last-child,.u-today{font-weight:600}
+.u-card{border:1px solid #d7d5db;border-radius:20px;background:#fffefc;padding:18px;box-shadow:0 8px 20px #3333520b;text-align:left}
+.u-heard .u-card{font-size:16px;line-height:1.5;color:#30354a}
+.u-wave{height:65px;display:flex;gap:3px;align-items:center;justify-content:center;margin-bottom:15px}
+.u-wave i{width:3px;border-radius:6px;background:#5763b3}
+.u-check{font-weight:600;margin-top:8px;color:#306e56}
+.u-rec{font-weight:600;gap:9px;margin:15px 0;font-size:15px}
+.u-rec svg.pip{width:69px}
+.u-why{color:#505464;font-size:15px;line-height:1.45;min-height:66px}
+.u-chips{gap:5px;margin:14px 0 2px}
+.u-chips span{border-radius:24px;background:#eaebfa;color:#4652a7;padding:6px 9px;font-weight:600;font-size:12px}
+.u-chips span:first-child{color:#92521f;background:#f9ecdc}
+.lab-uni .u-main,.lab-uni .u-alt,.lab-uni .u-today{display:block;width:100%;border-radius:13px;color:white;background:#5763b3;text-align:center;font-size:15px;font-weight:600;padding:13px;margin-top:17px}
+.lab-uni .u-alt,.lab-uni .u-today{margin-top:9px;color:#4553a2;background:#edeefa}
+.lab-uni .u-today{background:transparent}
+.u-dial{height:215px;width:215px;margin:45px auto 26px;border-radius:100%;display:grid;place-items:center;background:conic-gradient(#e2e4f2 var(--elapsed),#5763b3 0)}
+.u-dial span{display:grid;place-items:center;background:#f9f7f3;width:201px;height:201px;border-radius:100%;font-size:44px;letter-spacing:-.045em;font-weight:600;color:#212638;font-variant-numeric:tabular-nums}
+.u-list{margin-top:16px}
+.u-slot{padding:15px 12px;gap:14px;background:white;border-radius:14px;margin-bottom:8px;border:1px solid #e1dfdf;font-weight:600;font-size:15px}
+.u-slot>span{color:#5763b3;font-size:14px;min-width:34px}
+.u-task div{font-size:12px;color:#5e6375;margin-top:3px;font-weight:500}
+.u-slot .u-ok{color:#306e56;margin-left:auto;min-width:15px;font-size:20px}
+@media(max-width:1130px){.u-layout{width:min(92vw,930px);gap:40px}.u-story{flex:1}.u-quote{font-size:clamp(27px,3.4vw,36px)}}
+@media(max-width:785px){.u-layout{justify-content:center}.u-story{display:none}}
+@media(max-width:400px){.u-layout{width:100%;zoom:.87}}
+@media(max-width:321px){.u-layout{zoom:.79}}

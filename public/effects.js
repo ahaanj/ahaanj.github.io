@@ -16,6 +16,7 @@
   })
 
   const landing = name.closest('.landing')
+  if(!landing) { delete root.dataset.waiting; return }
   // Like the windows, each square lights up in place, then decays on its own
   // clock. The moving light sweeps the grid without dragging the pixels along.
   function cursorLight(canvas){

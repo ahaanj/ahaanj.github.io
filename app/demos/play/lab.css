@@ -1,0 +1,8 @@
+.try-lab{display:flex;flex-direction:column;min-height:100dvh;background:#090d13}
+.try-title{padding:13px max(4vw,14px);color:#f4ecde;font:14px/1.4 var(--font-geist-sans),sans-serif;display:flex;align-items:center;gap:1rem}
+.try-title a{color:#f4ce97}
+.try-title a:hover{text-decoration:underline}
+.try-title span{font:11px var(--font-geist-mono),monospace;color:#cbc1af;text-transform:uppercase;letter-spacing:.09em}
+.try-title h1{margin:0 auto;font-size:16px;font-weight:500;letter-spacing:-.025em}
+.try-stage{display:grid;flex:1;min-width:0;grid-template-columns:minmax(0,1fr)}
+@media(max-width:640px){.try-title span{display:none}.try-title h1{margin:0 0 0 auto;font-size:14px}.try-title{font-size:12px}}

@@ -1,0 +1,56 @@
+.lab-dynamic{
+ position:relative;display:flex;justify-content:center;align-items:flex-start;isolation:isolate;
+ padding:clamp(18px,9vh,100px) 10px 32px;background:#39648b;min-height:100%;
+ color-scheme:dark;font:14px/1.35 "Segoe UI Variable Text","Segoe UI",sans-serif;
+ --db-muted:#a9b0af;--db-mint:#aae6c7;--focus:var(--db-mint)
+}
+.lab-dynamic>svg{z-index:-1}
+.db-desktop{display:flex;justify-content:center;max-width:100%;color:#f4f5f2}
+.db-desktop [hidden]{display:none}
+.db-desktop button,.db-desktop input,.db-desktop textarea,.db-desktop select{font:inherit;color:inherit}
+.db-desktop button{padding:7px 12px;min-height:32px;background:#292d30;border:1px solid transparent;border-radius:8px}
+.db-desktop button:hover:enabled{border-color:#84958d}
+.db-desktop button:disabled{opacity:.38;cursor:default}
+.db-desktop button:active:enabled{opacity:.72}
+.db-desktop .db-primary{font-weight:600;background:var(--db-mint);color:#10231a;min-width:77px}
+.db-desktop .db-pill,.db-shell{background:#101213;border:1px solid #424746;border-radius:20px;box-shadow:0 16px 38px #07112955,0 2px 10px #010c1d44}
+.db-desktop .db-pill{min-width:138px;padding:7px 14px;display:flex;gap:9px;align-items:center;justify-content:center;font-size:13px;align-self:flex-start}
+.db-shell{width:min(432px,calc(100vw - 20px));padding:9px 15px 14px;animation:db-in .28s ease-out}
+@keyframes db-in{from{opacity:0;transform:translateY(-10px) scale(.96)}}
+@media(prefers-reduced-motion:reduce){.db-shell{animation:none}}
+.db-head,.db-actions,.db-between,.db-sliders,.db-forecast{display:flex;align-items:center}
+.db-head,.db-between{font-weight:600;gap:8px}
+.db-head button{margin-left:auto;min-height:30px;width:32px;font-size:21px;line-height:1;background:transparent;color:var(--db-muted);padding:7px 3px 0}
+.db-tabs,.db-keys{display:grid;grid-template-columns:repeat(5,1fr)}
+.db-tabs{margin:6px 0 14px;padding:3px;border-radius:10px;background:#1c1f21}
+.db-tabs button{font-size:11px;padding:5px 1px;background:transparent}
+.db-tabs button[aria-pressed=true]{background:#34383b}
+.db-tabs span{display:block;font:16px/1.1 "Segoe UI Symbol",sans-serif;margin-bottom:3px}
+.db-card{background:#202326;border:1px solid #34383b;padding:15px;border-radius:12px}
+.db-card+.db-card{margin-top:8px}
+.db-between span{margin-left:auto;color:var(--db-mint);font-size:12px;font-weight:400}
+.db-sub,.db-card label{font-size:12px;color:var(--db-muted)}
+.db-desktop .db-digits{display:block;font-weight:300;font-size:41px;width:100%;background:transparent;text-align:center;padding:0;margin:3px 0 14px;border:none}
+.db-actions button:not(.db-primary,.db-run){background:transparent;color:var(--db-muted);padding:4px 8px}
+.db-reset,.db-actions .db-primary:last-child:not(.db-reset+button){margin-left:auto}
+.db-watch{font-size:24px;font-variant-numeric:tabular-nums}
+.db-desktop .db-run{min-width:77px}
+.db-card label input,.db-card textarea,.db-card select{width:100%;padding:7px 10px;background:#2c3033;color:#f4f5f2;border-radius:6px;font-size:20px;margin:5px 0 10px;border-bottom:1px solid #969a9b}
+.db-card output{display:block;font-size:26px;color:var(--db-mint);overflow-wrap:anywhere}
+.db-keys{margin-top:9px;gap:4px}
+.db-keys button{min-width:0;padding:7px 1px}
+.db-card textarea,.db-script{display:block;height:168px;font-size:16px;resize:none;margin:0;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.db-sliders{gap:16px;margin:12px 0}
+.db-sliders label{width:50%;min-width:0}
+.db-sliders span{float:right;color:var(--db-muted);font-size:12px}
+.db-sliders input{display:block;width:100%;accent-color:#4cc2ff;margin-top:7px}
+.db-forecast{justify-content:space-between;font-size:21px;margin-bottom:16px}
+.db-card select{display:block;font-size:16px;margin-bottom:0}
+.db-song{font-size:22px;margin:4px 0 10px}
+.db-card audio{display:block;width:100%}
+@media(max-width:425px){
+ .db-shell{padding:7px 9px 11px}
+ .db-card{padding:12px 9px}
+ .db-desktop .db-actions button{padding:6px;min-width:0;font-size:13px}
+ .db-desktop .db-actions .db-primary{min-width:60px}
+}

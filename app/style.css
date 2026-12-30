@@ -26,6 +26,11 @@ header{padding-top:clamp(20px,4svh,48px)}
 .brand svg{width:34px;height:auto}
 nav,.links,.all{font-size:14px;font-weight:500}
 nav{color:var(--copy);letter-spacing:-.015em}
+@media(max-width:460px){
+ header nav.flex{gap:1.8vw;font-size:clamp(10px,2.86vw,13px)}
+ header .brand svg{width:7vw}
+ header .theme{width:7vw;margin-right:0}
+}
 .theme{display:grid;place-items:center;width:36px;height:36px;color:var(--ink);margin-right:-8px}
 .sun,[data-theme="dark"] .moon{display:none}
 [data-theme="dark"] .sun{display:block}
