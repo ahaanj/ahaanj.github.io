@@ -34,6 +34,9 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  action:(target:'clock'|'desk'|number)=>void, saved?:ReturnPose, shared?:T.WebGLRenderer, onCar:(view:CarView)=>void=()=>{},
  sound?:ReturnType<typeof towerSound>){
  const renderer=shared??new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+ // Asking the driver for every shader log can stall a first turn even
+ // after linking has finished. Keep those diagnostics in development.
+ renderer.debug.checkShaderErrors=process.env.NODE_ENV!=='production'
  const display=sceneDisplay(renderer)
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(46,1,.045,540)
  scene.background=new T.Color('#090e22')
@@ -95,7 +98,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  let dirty=true
  const {wood,slate,objects,lobby,tables,preview}=furnish(scene,rnd,box,light,point,()=>{dirty=true})
  const features=galleryObjects(lobby,wood,slate,()=>{dirty=true})
- const car=garage(scene,canvas,wood,slate,()=>{dirty=true},onCar,saved?.car)
+ const car=garage(scene,canvas,wood,slate,()=>{dirty=true},onCar,prepare,saved?.car)
  const rack=inspection(scene,objects,canvas,onGear)
  const trip=tour(canvas,onView)
  const host=canvas.parentElement!
@@ -110,6 +113,16 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  const links=Array.from(canvas.parentElement!.querySelectorAll<HTMLAnchorElement>('.city-link'))
  const drive=traffic(scene,box,rnd)
  const water=pool(slate,rnd);scene.add(water.surface)
+ // The mirror uses linear colour and needs separate shader programs. Queue
+ // both versions before drawing, including for the lazily loaded car.
+ function prepare(group:T.Object3D){
+  const target=renderer.getRenderTarget()
+  try{
+   renderer.setRenderTarget(water.surface.getRenderTarget())
+   renderer.compile(group,cam,scene)
+  }finally{renderer.setRenderTarget(target)}
+  return renderer.compileAsync(group,cam,scene)
+ }
  const boards=balcony(scene,box,water.noise,preview.map)
  for(const side of [-1,1])point(side*(7.72+aisleExtension),5.04,-2.44,'#ffdaab',2.43,4.69)
  for(const lit of [false,true]){
@@ -667,7 +680,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   if(!events.signal.aborted)frame=requestAnimationFrame(tick)
  }
  if(!shared&&renderer.extensions.has('KHR_parallel_shader_compile')){
-  renderer.compileAsync(scene,cam).then(start,start)
+  prepare(scene).then(start,start)
  }else start()
  function faceGallery(){
   if(car.active||trip.view!=='walk'||rack.active||paused)return

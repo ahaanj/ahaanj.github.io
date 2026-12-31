@@ -31,12 +31,12 @@ export async function loadVehicle(fine:boolean,signal:AbortSignal,room:'penthous
 }
 
 export function garage(scene:T.Scene,canvas:HTMLCanvasElement,wood:T.MeshPhongMaterial,stone:T.Texture,
- changed:()=>void,notify:(view:CarView)=>void,settings:CarSettings=parked){
+ changed:()=>void,notify:(view:CarView)=>void,prepare:(group:T.Group)=>Promise<T.Object3D>,settings:CarSettings=parked){
  const room=showroom(scene,wood,stone)
  const center=new T.Vector3(carBay.x,1.31,carBay.z)
  const state:CarView={...settings,inspecting:false,load:'waiting'}
  const values={left:+state.left,right:+state.right,headlights:+state.headlights,taillights:+state.taillights}
- let current:Car|null=null,loading=false,dead=false,started=false,approached=false
+ let current:Car|null=null,loading=false,dead=false,started=false,approached=false,modelChanged=false
  const requests=new AbortController()
  function publish(){notify({...state});changed()}
  async function load(fine:boolean){
@@ -44,17 +44,23 @@ export function garage(scene:T.Scene,canvas:HTMLCanvasElement,wood:T.MeshPhongMa
   loading=true
   try{
    const car=await loadVehicle(fine,requests.signal)
+   // Keep the prior model visible while the GPU prepares its replacement.
+   try{if(!dead)await prepare(car.root)}
+   catch(error){release(car);throw error}
    if(dead){release(car);return}
    if(current)release(current)
    current=car
    positionCar(car.root,carBay)
    room.root.add(car.root)
    state.load=fine?'detail':'walk'
+   modelChanged=true
   }catch{
    if(dead)return
    state.load=current?'retry':'failed'
+   publish()
+   return
   }finally{loading=false}
-  publish()
+  changed()
   if(approached&&state.load==='walk')void load(true)
  }
  function approach(){
@@ -107,7 +113,9 @@ export function garage(scene:T.Scene,canvas:HTMLCanvasElement,wood:T.MeshPhongMa
   const prior=travel
   if(!current&&state.load==='failed'&&state.inspecting)close()
   travel=clamp(travel+(state.inspecting?(current?delta:0):-delta),0,1)
-  if(prior&&travel===0)publish()
+  // Announce readiness in the frame that positions the new mesh. A click
+  // immediately after the label appears must hit the displayed door or lens.
+  if(modelChanged||prior&&travel===0){modelChanged=false;publish()}
   const t=smoothstep(travel,0,1)
   const ease=instant?1:1-Math.exp(-16*dt)
   azimuth=lerp(azimuth,heading,ease);pitch=lerp(pitch,elevation,ease);zoom=lerp(zoom,scale,ease)
