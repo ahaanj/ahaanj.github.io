@@ -332,10 +332,12 @@ export function traffic(scene:T.Scene,box:Box,random:()=>number){
  lamps.frustumCulled=false;lamps.instanceMatrix.setUsage(T.DynamicDrawUsage)
  district.add(lamps)
  const brakeLight=new T.Matrix4(),offset=new T.Matrix4()
- function update(dt:number,visible:boolean){
-  district.visible=visible
+ const street=new T.Box3(new T.Vector3(-length/2,ground-3,near-depth),new T.Vector3(length/2,ground+3,near))
+ function update(dt:number,visible:boolean,frustum?:T.Frustum){
+  district.visible=visible&&(!frustum||frustum.intersectsBox(street))
   if(!visible)return
   simulation.advance(dt)
+  if(!district.visible)return
   walk(dt)
   lights(simulation.clock)
   let i=0,b=0

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {buildClub} from './club'
 import {distance,pathTo,screeningSeat,walk} from './lounge-layout'
-import {fitDisplay} from './display-size'
+import {lookSpeed,sceneDisplay} from './display-size'
 import {entries} from './exhibits'
 import {liftWalk} from './lift-walk'
 
@@ -31,7 +31,7 @@ export function createLounge(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,o
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const host=canvas.parentElement!,ray=new T.Raycaster(),pointer=new T.Vector2()
  let down:{x:number,y:number,ox:number,oy:number,id:number,drag:boolean}|null=null
- let hover=-1
+ let hover=-1,turned=false
  const prompt=host.querySelector<HTMLElement>('.walk-prompt')!
  function mark(id:number){
   if(hover===id)return
@@ -39,9 +39,10 @@ export function createLounge(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,o
   canvas.style.cursor=id<0?'grab':'pointer'
  }
  function clear(){keys.clear();stickX=stickY=0;down=null;mark(-1)}
+ const viewport=sceneDisplay(renderer)
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight
-  cam.aspect=w/Math.max(1,h);fitDisplay(renderer,canvas);dirty=true
+  cam.aspect=w/Math.max(1,h);viewport.resize(w,h);dirty=true
  }
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize()
  const base=()=>clamp(66/Math.min(1,cam.aspect/1.31),64,87)
@@ -87,14 +88,15 @@ export function createLounge(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,o
   duration=focus===7?duration*.7:.84;time=0
  }
  function zoomBy(factor:number){if(focus>=3&&focus<=5&&!travelling){zoom=clamp(zoom*factor,.55,1.28);dirty=true}}
- function angle(dx:number,dy:number){
+ function angle(dx:number,dy:number,pointerType='mouse'){
   if(focus===7)return
   if(focus>=3&&focus<=5){
    const obj=artifacts[focus-3]
    obj.rotation.y+=dx*.011;obj.rotation.x=clamp(obj.rotation.x+dy*.009,-1.08,1.08)
   }else{
-   const speed=1.9/clamp(canvas.clientHeight,360,740)
+   const speed=lookSpeed(pointerType)
    yaw-=dx*speed;pitch=clamp(pitch-dy*speed,-1.39,1.36)
+   turned=true
   }
   dirty=true
  }
@@ -189,6 +191,8 @@ export function createLounge(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,o
    }
   }
   const dt=Math.min(.086,Math.max(.001,(now-last)*.001));last=now
+  if(viewport.update(now,focus<0,!!(keys.size||stickX||stickY||turned)))dirty=true
+  turned=false
   if(!dirty&&!keys.size&&!stickX&&!stickY&&!travelling)return
   if(focus>=0)follow(dt)
   else{
@@ -216,7 +220,7 @@ export function createLounge(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,o
   }
   if(e.pointerId!==down.id)return
   if(Math.hypot(e.clientX-down.ox,e.clientY-down.oy)>6)down.drag=true
-  if(down.drag){mark(-1);angle(e.clientX-down.x,e.clientY-down.y);down.x=e.clientX;down.y=e.clientY}
+  if(down.drag){mark(-1);angle(e.clientX-down.x,e.clientY-down.y,e.pointerType);down.x=e.clientX;down.y=e.clientY}
  },opts)
  canvas.addEventListener('pointerup',e=>{
   if(down?.id!==e.pointerId)return

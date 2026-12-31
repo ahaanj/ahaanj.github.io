@@ -1,5 +1,5 @@
 import {garage,type CarSettings,type CarView} from './garage'
-import {fitDisplay} from './display-size'
+import {lookSpeed,sceneDisplay} from './display-size'
 import {skyline} from './city'
 import {balcony} from './balcony'
 import {traffic} from './traffic'
@@ -33,7 +33,8 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  initialDisplay:()=>number,onFirstFrame:()=>void,arrival:ReturnType<typeof prepareArrival>|undefined,
  action:(target:'clock'|'desk'|number)=>void, saved?:ReturnPose, shared?:T.WebGLRenderer, onCar:(view:CarView)=>void=()=>{},
  sound?:ReturnType<typeof towerSound>){
- const renderer=shared??new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'})
+ const renderer=shared??new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+ const display=sceneDisplay(renderer)
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(46,1,.045,540)
  scene.background=new T.Color('#090e22')
  // Preserve the existing building and material layout independently of the sky.
@@ -276,11 +277,12 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   if(width===viewWidth&&height===viewHeight)return
   viewWidth=width;viewHeight=height
   cam.aspect=width/Math.max(1,height)
-  fitDisplay(renderer,canvas)
+  display.resize(width,height)
   dirty=true
  }
  const observer=new ResizeObserver(resize)
  observer.observe(canvas);resize()
+ const projection=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum()
  function tick(now:number){
   frame=requestAnimationFrame(tick)
   if((paused&&!firstFrame)||document.hidden)return
@@ -295,7 +297,8 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   const entranceFrame=arriving
   const time=arriving&&arrival?arrival.progress(now):1
   arriving=time<1
-  const moving=car.moving||entranceFrame||trip.walking||phase>0||active!==requested||active>=0&&!ready||rack.moving||trip.moving||deskOpen||workstation>0
+  const animating=car.moving||entranceFrame||phase>0||active!==requested||active>=0&&!ready||rack.moving||trip.moving||deskOpen||workstation>0
+  const moving=animating||trip.walking
   if(!dirty&&!moving&&(trip.exploring?now-last<(reduced.matches?40:16):reduced.matches||now-last<41))return
   const dt=Math.min(.145,(now-last)/1000)
   last=now;elapsed+=dt
@@ -355,7 +358,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   const distance=(13.24+extra)*Math.max(1,.57/cam.aspect)
   const portrait=clamp((.69-cam.aspect)/.22,0,1)
   // Leave space for the fixed-height controls under the boots in landscape.
-  const short=clamp((1110-canvas.clientHeight)/760,0,1)
+  const short=clamp((1110-viewHeight)/760,0,1)
   const suitFit=Math.max(.68,Math.min(1,cam.aspect),lerp(.346,.387,closeUp)/cam.aspect)
     *(1+short*short*lerp(.234,.054,closeUp))
   const finalDistance=suit?lerp(4.67,2.14,closeUp)*suitFit*size.y:
@@ -409,16 +412,22 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   const wall=waterline(x,z,pose)
   runoff.update(active,pose,wall,waterDt)
   const offset=armour?bays.length:0
-  water.update(reduced.matches?0:elapsed,active-offset,hover-offset,pose.offset,wall,dirty||change||moving||brightness!==power,waterDt)
   cam.lookAt(aim);cam.updateMatrixWorld()
+  projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  const moved=!projection.equals(previous)
+  previous.copy(projection)
+  frustum.setFromProjectionMatrix(projection)
+  const firstPerson=trip.free&&!car.active&&!rack.active&&!atDesk
+  if(display.update(now,firstPerson,moved))dirty=true
+  water.view(frustum,now,firstPerson&&moved)
+  water.update(reduced.matches?0:elapsed,active-offset,hover-offset,pose.offset,wall,dirty||moved||change||animating||brightness!==power,waterDt)
   const outside=trip.view==='balcony'
   sound?.balcony(outside&&trip.free&&!atDesk)
   lobby.visible=trip.exploring&&cam.position.z<10.34&&!trip.cut&&car.atGlass
   if(lobby.visible)features.update(reduced.matches?0:elapsed)
-  water.surface.visible=cam.position.z>-12.24||aim.z>cam.position.z-7
   if(trip.view==='walk'&&trip.free&&!trip.moving&&!atDesk&&!rack.active&&!car.active&&!phase&&!paused
    &&active===requested&&(active<0||ready)){
-   if(dirty||moving||change){
+   if(dirty||moved||change){
     hints.place(cam,viewWidth,viewHeight,armour,active,lift.hit)
     hints.highlight(hover)
    }
@@ -428,7 +437,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
    highlight(id)
    host.classList.toggle('targeted',id>=0)
   }
-  drive(dt,outside&&cam.position.z<-7)
+  drive(dt,outside&&cam.position.z<-7,frustum)
   sky.update(reduced.matches?0:elapsed)
   windows(reduced.matches?0:elapsed)
   boards.update(cam.position.z,reduced.matches?0:elapsed)
@@ -529,7 +538,8 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  },opts)
  document.addEventListener('mousemove',e=>{
   if(car.active||paused||!locked()||!trip.free||rack.active)return
-  trip.pan(-e.movementX*.00245,-e.movementY*.00245);dirty=true
+  const speed=lookSpeed('mouse')
+  trip.pan(-e.movementX*speed,-e.movementY*speed);dirty=true
  },opts)
  window.addEventListener('keydown',e=>{
   if(paused||deskComplete||deskOpen||rack.active||trip.exiting||e.ctrlKey||e.metaKey||e.altKey||e.target instanceof HTMLInputElement)return
@@ -573,7 +583,8 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
    down.x=e.clientX;down.y=e.clientY;dirty=true;return
   }
   if(trip.view!=='room'){
-   const speed=1.94/Math.min(700,Math.max(330,canvas.clientHeight))
+   // Pan the camera with the pointer in first person. A wall is dragged like a map.
+   const speed=trip.exploring?-lookSpeed(e.pointerType):1.94/Math.min(700,Math.max(330,viewHeight))
    trip.pan((e.clientX-down.x)*speed,(e.clientY-down.y)*speed)
    down.x=e.clientX;down.y=e.clientY;dirty=true;return
   }

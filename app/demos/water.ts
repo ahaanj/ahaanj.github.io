@@ -42,12 +42,16 @@ export function pool(stone:T.Texture,random:()=>number){
  function plane(l:number,r:number,z:number,end:number,type:number,nx=1,ny=1){
   return new T.PlaneGeometry(r-l,end-z,nx,ny).translate((l+r)/2,-(z+end)/2,type)
  }
- const ground=mergeGeometries([
+ const waterPlanes=[
   plane(-a,a,mid-b,mid+b,2,174,158),
   plane(-w,-a,mid-b,mid+b,0,8,158),plane(a,w,mid-b,mid+b,0,8,158),
   ...[[back,mid-b],[mid+b,front]].flatMap(([z,end])=>[
    plane(-w,-a,z,end,0,8,10),plane(-a,a,z,end,0,174,10),plane(a,w,z,end,0,8,10)
-  ]),
+  ])
+ ]
+ const tileStart=waterPlanes.reduce((count,plane)=>count+plane.index!.count,0)
+ const ground=mergeGeometries([
+  ...waterPlanes,
   plane(-14,-w,-8.36,13,1),plane(w,14,-8.36,13,1),
   plane(-w,w,-8.36,back,1),plane(-w,w,front,13,1)
  ])
@@ -302,10 +306,27 @@ export function pool(stone:T.Texture,random:()=>number){
  })
  surface.rotation.x=-Math.PI/2
  const refresh=surface.onBeforeRender
- let dirty=true
+ const floorBounds=new T.Box3(new T.Vector3(-14,-2,-8.36),new T.Vector3(14,.4,13))
+ const poolBounds=new T.Box3(new T.Vector3(-w,-2,back),new T.Vector3(w,.4,front))
+ let dirty=true,mirrorPending=true,wet=true,now=0,lastMirror=-Infinity,moving=false
+ function view(frustum:T.Frustum,time:number,walking:boolean){
+  now=time;moving=walking
+  surface.visible=frustum.intersectsBox(floorBounds)
+  if(!surface.visible){lastMirror=-Infinity;return}
+  wet=frustum.intersectsBox(poolBounds)
+  // The last four quads are the tiled floor. They only need the mirror.
+  ground.setDrawRange(wet?0:tileStart,Infinity)
+ }
  surface.onBeforeRender=function(...args){
-  if(dirty)refresh.apply(this,args)
-  frame.capture(args[0],dirty)
+  // Mirror UVs use the last reflection's world projection, so it can be
+  // reused briefly. Refraction uses screen pixels and must follow every step.
+  // Even on a slower GPU leave at least one frame for the main view.
+  const age=now-lastMirror
+  if((dirty||mirrorPending)&&(!moving||age>=80||mirrorPending&&age>=40)){
+   refresh.apply(this,args)
+   lastMirror=now;mirrorPending=false
+  }else if(dirty)mirrorPending=true
+  if(wet)frame.capture(args[0],dirty)
   dirty=false
  }
  function layout(armour:boolean){
@@ -323,9 +344,12 @@ export function pool(stone:T.Texture,random:()=>number){
   dirty=true
  }
  layout(false);level(cycle(1))
- return {surface,layout,level,ripples,noise,
+ return {surface,layout,level,ripples,noise,view,
   // Follow the lift camera without changing the raised display or its wake.
-  track(time:number){uniforms.time.value=time;dirty=true},
+  track(time:number){
+   surface.visible=wet=dirty=true;ground.setDrawRange(0,Infinity)
+   moving=false;uniforms.time.value=time
+  },
   update(time:number,id:number,hovered:number,lift:number,wall:Waterline,changed:boolean,dt:number){
   uniforms.time.value=time;uniforms.choice.value=id;uniforms.hovered.value=hovered
   uniforms.lift.value=lift
