@@ -1,0 +1,30 @@
+Jacob Tower • Murciélago LP 640 gallery
+
+The exterior adapts “Lamborghini Murcielago” by CanberkYucekok.
+https://sketchfab.com/3d-models/lamborghini-murcielago-ed038ccfb8044acdaa781aac7e5ce7ef
+https://sketchfab.com/CanberkYucekok
+
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Source mesh obtained through the Allen Institute for AI’s Objaverse collection.
+https://huggingface.co/datasets/allenai/objaverse
+
+Adaptation for Jacob Tower: repaired and simplified geometry, extracted moving
+doors, mirrors and lights, rescaled the body and created two levels of detail.
+Original textures were omitted. The LP 640 adaptation includes new front and
+rear bumper surfaces, asymmetric side intakes, exhaust, diffuser, wheels, seals,
+revised hood, fenders, mirrors and engine deck, adjusted track and tyre sizes,
+panel shading, glass, light optics, cockpit, trim, and scissor-door motion.
+The plates are personalized for Jacob Tower. The gallery photos informed the
+modeling and paint finish and are not bundled with this work.
+
+Visual references
+https://www.chrometemple.com/buy-cars/2006-lamborghini-murcielago-lp640
+https://www.blackartgraphics.com/products/2006-2010-murcielago-lp-640
+
+Coupe dimensions from Lamborghini's 2006 press kit
+https://www.lamborghiniclubwest.com/la_press_kit06.pdf#page=23
+
+Independent portfolio work. No endorsement by the model creator, manufacturer
+or dealer is implied.

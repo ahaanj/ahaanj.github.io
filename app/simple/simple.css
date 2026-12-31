@@ -1,3 +1,13 @@
+.scroll-cue{
+ position:absolute;left:50%;bottom:calc(var(--below,8.6%) * .54);transform:translate(-50%,50%);
+ justify-content:center;width:44px;height:44px;color:var(--accent);border-radius:6px
+}
+.scroll-cue:is(:hover,:focus-visible){color:var(--ink)}
+.landing.shooting .scroll-cue{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+ .scroll-cue svg{animation:pixel-drop 2.6s steps(3) infinite}
+ @keyframes pixel-drop{0%,35%,100%{transform:translateY(-2px)}17%{transform:translateY(4px)}}
+}
 .project{scroll-margin-top:28px}
 .project-date{font:var(--meta-size) var(--font-geist-mono),monospace;color:var(--mute)}
 .project-links,.inline-film{grid-column:1/-1}

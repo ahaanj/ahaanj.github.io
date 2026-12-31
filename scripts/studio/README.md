@@ -51,10 +51,40 @@ Pass just one film name for a single edit. Stills stay in the scratch directory.
 
 ## Verify
 
-Run `npm.cmd run build` and serve the export with `npm.cmd run preview -- --listen tcp://127.0.0.1:4310`. In another terminal, run `node scripts/studio/check.cjs` to exercise the gallery and previews and `node --test scripts/previews.test.mjs scripts/intersection.test.mjs` for the data, calculator and traffic tests.
+Run `npm.cmd run build` and serve the export with `npm.cmd run preview -- --listen tcp://127.0.0.1:4310`. In another PowerShell terminal, run the suites in sequence.
+
+```powershell
+node --test (Get-ChildItem scripts -Filter '*.test.mjs').FullName
+node scripts/studio/check.cjs
+node scripts/studio/homepage.cjs
+node scripts/studio/tower.cjs
+node scripts/studio/garage.cjs
+```
+
+The first command covers the data, calculator, traffic, walking boundaries, water, billiards rules and shot physics. The Chrome scripts exercise previews, the homepage and the hidden lounge. The lounge checks also interrupt a room download and block storage inside a test tab to verify recovery.
+
+For a manual walkthrough, choose Walk, use Look back (T on a keyboard) and select the clock. Move around the lounge with WASD or the touch pad and drag to look around. Select the table, a cabinet or a display case. Exit the activity and take the elevator back. In a project overview, open Detective Mode to check its diagram and chapter links. The nameplate offers the Batcomputer and Gotham Gazette.
 
 For the flight log reader, provide a comma-separated .txt or .csv with this header and two or more rows of numeric data with increasing timestamps. The preview reads up to 4,096 rows and 300 KB locally.
 
 ```text
 Time(ms),Heading,Roll,Pitch,Temp(C),Pressure(Pa),Altitude(m)
 ```
+
+## Lounge displays
+
+The arcade covers and silent loops are captured from the playable games. To refresh them after a game change, build the site, start `npm run preview`, then run `node scripts/studio/arcade-previews.cjs` from the repository root. The recorder verifies that the shot goes in and the runner lands on the fourth roof. Rebuild to include the new files in the export. The cabinets show a still at a distance and for visitors who prefer reduced motion.
+
+The basement car uses the detailed coupe with its own lighting. The lighter mesh serves as a fallback if the detailed asset fails to load.
+
+## Glass car gallery
+
+In Walk around, choose Car gallery or press G. Click the glass or aim with E. Drag or use the arrow keys to orbit, pinch or scroll to zoom, and use Home to reset the view. The door and lamp buttons work independently. Escape returns to the same walking pose.
+
+The static export includes both GLBs in `public/demos/garage/`. The source and adaptation credit is in [credits.txt](../../public/demos/garage/credits.txt). Only for rebuilding the assets, run `node scripts/studio/murcielago.mjs <path-to-original.glb>` from the repository root with the credited Objaverse file. The exporter checks the model ID and creates both levels of detail. The source file stays out of the site.
+
+The exporter needs Node with native TypeScript support. It shares axle positions, tyre sizes and track widths with the renderer through `app/demos/car-fit.ts`. The 2,665 mm wheelbase sets the scale for the [factory coupe dimensions](https://www.lamborghiniclubwest.com/la_press_kit06.pdf#page=23).
+
+The offline helper `lp640.mjs` repairs normals and builds the wheels and window seals. `coachwork.mjs` cuts the bumper skins and constructs the replacements, sills, ducts and exhaust from curves in source model units. The positive Z axis points forward. The renderer restores the scale at load time and uses the same coordinates for the grille and seams. The gallery lighting in `app/demos/reflection.ts` is generated locally and shared by the finishes. After exporting, check reflections along the hood, the opening beside the left rear wheel, the closed right recess, the tread plates under both doors and the central exhaust from several angles.
+
+The node tests check the walkway, body and tyre proportions in both exported meshes, and clearance through 21 door poses. The gallery Chrome test checks selection with a raised project, state on the elevator ride and refresh, simulated network failures and touch controls.

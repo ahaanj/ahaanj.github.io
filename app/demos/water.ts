@@ -5,6 +5,8 @@ import {carriage,cycle,slots,slotWidth,type WaterState,type Waterline} from './h
 import {refraction,refractionGLSL} from './refraction'
 import {rippleField} from './ripples'
 import {paint} from './art'
+import {basin} from './floorplan'
+export {basin}
 
 export const bays=[[0,-2.86],[-3.05,-.46],[-1.97,2.19],[3.05,-.46],[1.97,2.19]]
 export const suitBays=[[-3.43,-2.46],[0,-2.46],[3.43,-2.46],[-3.43,1.57],[0,1.57],[3.43,1.57]]
@@ -14,7 +16,7 @@ export const suitScale=1.111
 export const displayMetre=suitScale*suitSize.y
 export const projectSize={x:1.23,y:1.23,z:1.23}
 export const footprint=(armour:boolean)=>armour?suitSize:projectSize
-export const basin={halfWidth:5.36,front:4.18,back:-5.86}
+
 
 // A shared planar reflection keeps the skyline, glass and polished flagstones
 // aligned. Only the water samples it along the moving surface normals.
@@ -141,7 +143,7 @@ export function pool(stone:T.Texture,random:()=>number){
     }`,
    fragmentShader:common+refractionGLSL+`
     uniform sampler2D tDiffuse,stone;
-    uniform float choice,lift;
+    uniform float choice,hovered,lift;
     uniform vec2 bays[6],scale;
     uniform int count;
     float box(vec2 q){
@@ -213,6 +215,7 @@ export function pool(stone:T.Texture,random:()=>number){
        vec2 delta=p-bays[i];
        float d=box(delta);
        float matchBay=1.-step(.5,abs(choice-float(i)));
+       float lit=max(matchBay,1.-step(.5,abs(hovered-float(i))));
        float rise=matchBay*lift;
        float seam=box(bottom+V.xz*min(.103+rise,depth)/max(.36,V.y)-bays[i]);
        float closed=1.-smoothstep(.064,.21,rise);
@@ -220,8 +223,8 @@ export function pool(stone:T.Texture,random:()=>number){
        lidMask+=lid;
        movingLid+=rise*lid;
        inside+=smoothstep(.14,.64,rise)*(1.-smoothstep(-.29,.02,d));
-       trim+=stripe(seam,.009)*(.008+matchBay*.081)*closed;
-       halo+=exp(-abs(d)*4.)*matchBay*.049;
+       trim+=stripe(seam,.009)*(.008+lit*.081)*closed;
+       halo+=exp(-abs(d)*4.)*lit*.049;
       }
       // Match the exposed height of each raised slab. The light path
       // through water grows smoothly until the carriage disappears.
@@ -293,7 +296,7 @@ export function pool(stone:T.Texture,random:()=>number){
   inlet:{value:0},reach:{value:0},run:{value:0},progress:{value:0},
   stone:{value:stone},noiseMap:{value:noise},field:{value:field},time:{value:0},lift:{value:0},
   wall:{value:new T.Vector4()},speed:{value:0},
-  choice:{value:-1},bounds:{value:new T.Vector3(w,back,front)},tray:{value:new T.Vector2(a,b)},
+  choice:{value:-1},hovered:{value:-1},bounds:{value:new T.Vector3(w,back,front)},tray:{value:new T.Vector2(a,b)},
   count:{value:bays.length},scale:{value:new T.Vector2(1,1)},
   bays:{value:suitBays.map(()=>new T.Vector2())}
  })
@@ -320,8 +323,11 @@ export function pool(stone:T.Texture,random:()=>number){
   dirty=true
  }
  layout(false);level(cycle(1))
- return {surface,layout,level,ripples,noise,update(time:number,id:number,lift:number,wall:Waterline,changed:boolean,dt:number){
-  uniforms.time.value=time;uniforms.choice.value=id
+ return {surface,layout,level,ripples,noise,
+  // Follow the lift camera without changing the raised display or its wake.
+  track(time:number){uniforms.time.value=time;dirty=true},
+  update(time:number,id:number,hovered:number,lift:number,wall:Waterline,changed:boolean,dt:number){
+  uniforms.time.value=time;uniforms.choice.value=id;uniforms.hovered.value=hovered
   uniforms.lift.value=lift
   uniforms.wall.value.set(wall.x,wall.z,wall.halfX,wall.halfZ)
   uniforms.speed.value=dt?wall.speed:0

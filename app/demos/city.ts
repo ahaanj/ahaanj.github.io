@@ -77,7 +77,7 @@ export function skyline(scene:T.Scene,random:()=>number){
       for(let j=0;j<3;j++)block(x-.25+j*1.8,y+1.22,z-.52,1.45,.17,3.3,trim)
      }
     }else for(let j=0;j<3;j++){
-     const px=x+w*(j-1)*.21,pz=z+(random()-.5)*d*.54-(z===marquee.z-6.49?1.24:0)
+     const px=x+w*(j-1)*.21,pz=z+(random()-.5)*d*.54-(z===marquee.towerZ?1.24:0)
      const h=.38+random()*.73
      block(px,y+h*.5,pz,w*.16,h,d*.19,vent)
      block(px,y+h,pz,w*.17,.08,d*.21,roof)
@@ -93,7 +93,7 @@ export function skyline(scene:T.Scene,random:()=>number){
    block(x-width*.24,y+.33,z-depth*.16,width*.13,.68,depth*.18,trim)
    if(random()<.48)block(x,y-.15,z,width*(1-(tiers-1)*.21)+.18,.08,depth*(1-(tiers-1)*.21)+.18,strip)
   }
-  if(z===marquee.z-6.49){
+  if(z===marquee.towerZ){
    // Occupied terraces behind the display parapets, with perimeter
    // lighting, a stepped skylight and horizontal sun shades.
    const sx=x+Math.sign(x)*2.01,sz=z+2.26
@@ -103,8 +103,8 @@ export function skyline(scene:T.Scene,random:()=>number){
    for(let j=-4;j<=4;j++)block(sx+j*.773,y+.85,sz,.066,1.72,2.9,roof)
    for(let k=-1;k<=1;k++)block(sx,y+1.88,sz+k*.662,5.71,.07,.56,14)
    for(const s of [-1,1]){
-    block(x+s*5.84,y+.19,z,.052,.05,9.94,strip)
-    block(x,y+.19,z+s*4.97,11.7,.05,.052,strip)
+    block(x+s*(width/2-.31),y+.19,z,.052,.05,depth-.56,strip)
+    block(x,y+.19,z+s*(depth/2-.28),width-.57,.05,.052,strip)
    }
   }
   if(z!==-34&&(hero||random()<.26)){
@@ -139,16 +139,16 @@ export function skyline(scene:T.Scene,random:()=>number){
  block(0,-32,end-14,.12,.14,7.21,trim)
 
  // The marquees are fixed to the front walls one block past the junction.
- const {x:offset,y:level,z:signZ}=marquee
+ const {x:offset,y:level,towerZ,towerWidth,depth}=marquee
  for(const side of [-1,1]){
-  tower(side*offset,signZ-6.49,level+(side>0?5.57:4.88),12.41,10.5,side>0?.67:.12)
+  tower(side*offset,towerZ,level+marquee.height/2+.86,towerWidth,depth,side>0?.67:.12)
   tower(side*12.5,-34,-25.56,12.43,8,.65)
   tower(side*12.5,-41.48,-27,12.36,6.96,.39)
-  tower(side*10.95,-52.72,side>0?-24.1:-25.3,9.2,15.3,side>0?.22:.87,2)
+  tower(side*10.35,-52.72,side>0?-24.1:-25.3,7.91,15.3,side>0?.22:.87,2)
   tower(side*10.75,-67.13,side>0?-24.8:-17.5,8.4,12.6,side>0?.93:.38,3)
   tower(side*22.83,-47.36,-27.4,12.39,6.8,.41)
   tower(side*24.4,-36.74,-26.74,10.69,13.14,side>0?.07:.53,2)
-  tower(side*34.34,-48.35,side>0?-15.2:-14.3,9.9,10.1,side>0?.82:.15,2)
+  tower(side*35.68,-48.35,side>0?-15.2:-14.3,8.8,10.1,side>0?.82:.15,2)
   tower(side*35.24,-35.7,side>0?-18:-13.72,10.1,11.52,.27,3)
   tower(side*46,-35.4,-19.35,9.52,9.7,.67,2)
   tower(side*25,-8,side<0?-6.52:-13.9,12,12.6,.62,3)
@@ -205,6 +205,26 @@ export function skyline(scene:T.Scene,random:()=>number){
  // Continuous ground beneath the outer blocks. It sits below the
  // sloped road and underpasses to leave their traffic unobstructed.
  block(0,pavement-3.2,-113,490,1,428,22)
+ // The gallery looks the other way. Build its streets with an independent
+ // sequence so changing this elevation never moves balcony towers or traffic.
+ let seed=118
+ random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ block(0,pavement-3.2,154,490,1,105,22)
+ tower(-28,87,-5.1,7.4,7,.9,6,true)
+ tower(14,102,7.3,4.4,5.2,.68,3)
+ tower(-55,104,4.7,4.8,5,.82,2)
+ for(let row=0;row<20;row++){
+  const z=40+row*12
+  for(let col=-Math.min(19,4+row);col<=Math.min(19,4+row);col++){
+   const x=-9+col*9+(random()-.5)*2
+   if(Math.abs(x+28)<8&&Math.abs(z-87)<10||
+      (Math.abs(x-14)<7||Math.abs(x+55)<7)&&Math.abs(z-103)<10)continue
+   const top=row<2?-17+random()*13:row<11?-15+random()**1.8*19:-30+random()*29
+   const w=3.3+4.6*random(),d=4+5*random()
+   if(row<10)tower(x,z,top,w,d,random(),random()<.62?1:2)
+   else block(x,(pavement+top)/2,z,w,top-pavement,d,random())
+  }
+ }
  const material=facades()
  const geometry=new T.BoxGeometry()
  const profiles=new Float32Array(blocks.length*4)

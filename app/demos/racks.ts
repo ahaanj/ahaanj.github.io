@@ -2,12 +2,15 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {paint} from './art'
+import {grain} from './walnut'
 import {displayMetre} from './water'
+import {pilasters,rackX} from './floorplan'
 import {gear} from './gear'
+import {batarang} from './batarang'
 
 // Two flush walnut returns. The hardware is modelled in wall-local coordinates
 // and batched by finish, including the pegs that hold each piece off the wood.
-export function mounts(scene:T.Scene,wood:T.Texture){
+export function mounts(scene:T.Scene,walnut:T.MeshPhongMaterial){
  const objects:T.Group[]=[]
  // Tinted studio strips follow the contours when a piece is turned.
  // Keep the brushed grain in the part's local frame as it rotates.
@@ -34,7 +37,6 @@ export function mounts(scene:T.Scene,wood:T.Texture){
  }
  const iron=finish('#181b21','#a8a7a3',30),carbon=finish('#090b0e','#555253',18)
  const bronze=finish('#a77a44','#ffc98e',36),steel=finish('#939194','#fff1ce',45)
- const walnut=new T.MeshPhongMaterial({color:'#633929',map:wood,bumpMap:wood,bumpScale:.02})
  const lamp=new T.MeshBasicMaterial({color:'#ffdeac'})
  const brass=finish('#d9a454','#fff1bc',46),rubber=finish('#22252a','#626772',14)
  const glass=finish('#0d3149','#bcdfff',66),red=finish('#a03923','#ffdfad',39)
@@ -44,10 +46,6 @@ export function mounts(scene:T.Scene,wood:T.Texture){
   shade.addColorStop(0,'#e3b27f');shade.addColorStop(.32,'#ab7246')
   shade.addColorStop(.69,'#684329');shade.addColorStop(1,'#231517')
   c.fillStyle=shade;c.fillRect(0,0,512,768)
-  for(let j=0;j<512;j++){
-   c.fillStyle='rgba(34,9,3,'+(.13+.1*Math.sin(j*.74)+.05*Math.cos(1.6*j))+')'
-   c.fillRect(j,0,1,768)
-  }
   const edges=c.createLinearGradient(0,0,512,0)
   edges.addColorStop(0,'#170d0bf1');edges.addColorStop(.18,'#200f0608')
   edges.addColorStop(.82,'#200f0608');edges.addColorStop(1,'#170d0bf1')
@@ -55,7 +53,7 @@ export function mounts(scene:T.Scene,wood:T.Texture){
  })
  for(const side of [-1,1]){
   const root=new T.Group()
-  root.position.set(side*7.584,0,-3.32)
+  root.position.set(side*rackX,0,-3.32)
   scene.add(root)
   type Batch=Map<T.Material,T.BufferGeometry[]>
   const wall:Batch=new Map(),items=new Map<number,Batch>()
@@ -77,7 +75,9 @@ export function mounts(scene:T.Scene,wood:T.Texture){
    if(geo.index)geo.dispose()
   }
   function bar(mat:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,r=.009,roll=0){
-   add(mat,r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d),x,y,z,roll)
+   const mesh=r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d)
+   if(mat===walnut)grain(mesh,x*.62+side)
+   add(mat,mesh,x,y,z,roll)
   }
   function stud(x:number,y:number,r=.049,z=.145,mat:T.Material=bronze){
    add(mat,new T.CylinderGeometry(r,r,.09,24).rotateX(Math.PI/2),x,y,z)
@@ -123,20 +123,19 @@ export function mounts(scene:T.Scene,wood:T.Texture){
    bar(bronze,s*1.401,5.46,.1,.018,10.92,.017)
    for(let j=0;j<6;j++)bar(walnut,s*(1.128+.046*j),2.996,.015,.026,4.61,.055)
   }
+  // The return meets the rack fascia flush and runs to the stone pier.
+  // Both legs of the diffuser share one edge, height and colour.
+  const front=.49,end=pilasters[1]-.78-root.position.z
   bar(walnut,0,5.36,.16,3.02,.12,.66)
-  bar(lamp,0,5.291,.443,2.63,.024,.044)
+  bar(walnut,side*.916,5.36,(front+end)/2,1.04,.12,end-front)
+  const width=.044,corner=1.124,start=front-.024,stop=end-.11
+  bar(lamp,side*(corner-1.315)/2,5.294,start-width/2,corner+1.315,.016,width,0)
+  bar(lamp,side*(corner-width/2),5.294,(start+stop)/2,width,.016,stop-start,0)
   bar(carbon,0,.727,.07,2.81,.17,.24)
   bar(lamp,0,.782,.197,2.65,.015,.014)
   if(side<0){
    // Honed edges catch the overhead strip, with a blackened face above.
-   const wing=new T.Shape()
-   wing.moveTo(-1,.27);wing.quadraticCurveTo(-.55,.26,-.36,.14)
-   wing.quadraticCurveTo(-.47,-.05,-.101,.018)
-   wing.lineTo(-.083,.175);wing.lineTo(-.039,.102);wing.lineTo(.039,.102);wing.lineTo(.083,.175);wing.lineTo(.101,.018)
-   wing.quadraticCurveTo(.47,-.05,.36,.14);wing.quadraticCurveTo(.55,.26,1,.27)
-   wing.quadraticCurveTo(.73,.02,.83,-.18);wing.quadraticCurveTo(.54,-.05,.49,-.268)
-   wing.quadraticCurveTo(.18,-.121,0,-.43);wing.quadraticCurveTo(-.18,-.121,-.49,-.268)
-   wing.quadraticCurveTo(-.54,-.05,-.83,-.18);wing.quadraticCurveTo(-.73,.02,-1,.27)
+   const wing=batarang()
    for(let j=0;j<3;j++){
     const y=3.99-j*.553,k=1
     fit(j,2,29-j*3,y,y)
@@ -391,7 +390,12 @@ export function mounts(scene:T.Scene,wood:T.Texture){
    c.filter='blur(5px)';c.globalAlpha=.67
    c.drawImage(silhouettes,0,0)
   })
-  bar(new T.MeshBasicMaterial({map:timber}),0,2.99,-.026,2.78,4.64,.04,0)
+  // The shadow projection uses the full panel, independent of the veneer scale.
+  const board=new T.BoxGeometry(2.78,4.64,.04)
+  board.setAttribute('uv1',board.attributes.uv.clone())
+  timber.channel=1
+  const backing=new T.MeshBasicMaterial({map:walnut.map,lightMap:timber,lightMapIntensity:5.1})
+  add(backing,grain(board,side*.33),0,2.99,-.026)
   function batch(group:T.Group,bins:Batch){
    for(const [mat,geos] of bins){
     group.add(new T.Mesh(mergeGeometries(geos),mat))

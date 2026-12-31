@@ -1,7 +1,15 @@
+import {garage,type CarSettings,type CarView} from './garage'
+import {fitDisplay} from './display-size'
 import {skyline} from './city'
 import {balcony} from './balcony'
 import {traffic} from './traffic'
 import {tour,type View} from './tour'
+import {roomLabels} from './labels'
+import {rackX,aisleExtension,consoleLayout} from './floorplan'
+import {gear} from './gear'
+import {contacts} from '../content'
+import {suits} from './suits'
+import {displays} from './catalog'
 import * as T from 'three'
 import {spill} from './spill'
 import {allBays,bays,pool,footprint} from './water'
@@ -9,16 +17,27 @@ import {platform} from './platform'
 import {swapDuration,riseDuration,lowerDuration,liftPose,waterline} from './hydraulics'
 import {armourMaterial,buildArmour} from './armour'
 import {cabinet} from './lift'
-import {bat,glow,paint,sky} from './art'
+import {bat,glow,paint} from './art'
+import {eveningSky} from './sky'
 import {furnish} from './study'
 import {inspection} from './inspection'
+import {liftWalk} from './lift-walk'
+import {prepareArrival} from './arrival'
+import {galleryObjects,issues} from './gallery'
+import type {towerSound} from './sound'
+import {wayfinding} from './wayfinding'
+
+type ReturnPose={car:CarSettings,trip:ReturnType<ReturnType<typeof tour>['snapshot']>,yaw:number,pitch:number,zoom:number,armour:boolean,spin:number,lamp:boolean}
 
 export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(index:number)=>void,onLift:(index:number,ready:boolean)=>void,onLost:()=>void,onSwap:(phase:number,armour:boolean)=>void,onGear:(id:number)=>void,onView:(view:View)=>void,
- initialDisplay:()=>number,onFirstFrame:()=>void){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'})
+ initialDisplay:()=>number,onFirstFrame:()=>void,arrival:ReturnType<typeof prepareArrival>|undefined,
+ action:(target:'clock'|'desk'|number)=>void, saved?:ReturnPose, shared?:T.WebGLRenderer, onCar:(view:CarView)=>void=()=>{},
+ sound?:ReturnType<typeof towerSound>){
+ const renderer=shared??new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'})
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(46,1,.045,540)
  scene.background=new T.Color('#090e22')
- let seed=782
+ // Preserve the existing building and material layout independently of the sky.
+ let seed=0x70df7bde
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const unit=new T.BoxGeometry(),flat=new T.PlaneGeometry()
  const blocks:{matrix:T.Matrix4,color:string,lit:boolean}[]=[]
@@ -48,54 +67,67 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  const rim=new T.DirectionalLight(0x9ebee5,1.03);rim.position.set(-3,7,-7);scene.add(rim)
  point(0,5.6,3.6,'#ffdab1',12,10)
 
- // Matte sky, signal and the stepped, illuminated city beyond the windows.
- const backdrop=put(new T.SphereGeometry(475,60,38),new T.MeshBasicMaterial({map:sky(rnd),side:T.BackSide}),0,4,-14)
- backdrop.rotation.y=Math.PI/2
+ const sky=eveningSky(scene)
  const beam=paint(512,1024,c=>{
   const g=c.createLinearGradient(0,0,0,1024)
-  g.addColorStop(0,'#ffefd000');g.addColorStop(.13,'#ffefd056');g.addColorStop(1,'#88bbff03')
-  c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.lineTo(512,0);c.lineTo(260,1024);c.lineTo(252,1024);c.fill()
+  g.addColorStop(0,'#ffefd000');g.addColorStop(.13,'#ffefd080');g.addColorStop(.68,'#bad5ff30');g.addColorStop(1,'#88bbff03')
+  // Feather the shaft towards the edge of the beam.
+  c.fillStyle=g;c.globalAlpha=1/32
+  for(let i=0;i<32;i++){
+   const r=253-i*5.7
+   c.beginPath();c.moveTo(256-r,0);c.lineTo(256+r,0)
+   c.lineTo(260,1024);c.lineTo(252,1024);c.fill()
+  }
  })
- const shaft=plate(beam,-12.28,.71,-60.2,6.05,18);shaft.rotation.z=.39
+ // Keep the signal clear of the wider collection selector in the opening shot.
+ const signalY=5.31
+ const shaft=plate(beam,-12.28,signalY-8.31,-60.2,6.05,18);shaft.rotation.z=.39
  const signal=plate(paint(512,512,c=>{
   const g=c.createRadialGradient(256,256,1,256,256,254)
   g.addColorStop(0,'#f4eadd');g.addColorStop(.73,'#f3e6caca');g.addColorStop(1,'#ffeab000')
   c.fillStyle=g;c.fillRect(0,0,512,512);bat(c,256,255,422,'#1f2b3a')
- }),-15.71,9.02,-60,5.93,5.93)
+ }),-15.71,signalY,-60,5.93,5.93)
  signal.rotation.z=.11
- const halo=light(-15.71,9.02,-60.3,16,16,'#fff1ad',.5)
+ const halo=light(-15.71,signalY,-60.3,16,16,'#fff1ad',.5)
  let lamp=true,brightness=1
  const windows=skyline(scene,rnd)
- const {slate,objects,lobby}=furnish(scene,rnd,box,light,point)
+ let dirty=true
+ const {wood,slate,objects,lobby,tables,preview}=furnish(scene,rnd,box,light,point,()=>{dirty=true})
+ const features=galleryObjects(lobby,wood,slate,()=>{dirty=true})
+ const car=garage(scene,canvas,wood,slate,()=>{dirty=true},onCar,saved?.car)
  const rack=inspection(scene,objects,canvas,onGear)
  const trip=tour(canvas,onView)
  const host=canvas.parentElement!
  const locked=()=>document.pointerLockElement===canvas
  function releaseMouse(){if(locked())document.exitPointerLock()}
  function mouseLook(){
-  if(trip.view!=='balcony'||trip.exiting)return
+  if(car.active||!trip.exploring||trip.exiting||rack.active)return
   canvas.focus({preventScroll:true})
   if(locked()){releaseMouse();return}
   try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{/* Drag remains available in embedded browsers. */}
  }
  const links=Array.from(canvas.parentElement!.querySelectorAll<HTMLAnchorElement>('.city-link'))
- const boards=balcony(scene,box,slate,()=>{dirty=true})
  const drive=traffic(scene,box,rnd)
- for(const side of [-1,1])point(side*7.72,5.04,-2.44,'#ffdaab',2.43,4.69)
+ const water=pool(slate,rnd);scene.add(water.surface)
+ const boards=balcony(scene,box,water.noise,preview.map)
+ for(const side of [-1,1])point(side*(7.72+aisleExtension),5.04,-2.44,'#ffdaab',2.43,4.69)
  for(const lit of [false,true]){
   const group=blocks.filter(b=>b.lit===lit)
   const mesh=new T.InstancedMesh(unit,lit?new T.MeshPhongMaterial({shininess:16}):new T.MeshBasicMaterial(),group.length)
   group.forEach((b,i)=>{mesh.setMatrixAt(i,b.matrix);mesh.setColorAt(i,new T.Color(b.color))})
   scene.add(mesh)
  }
- const water=pool(slate,rnd);scene.add(water.surface)
  const loader=new T.TextureLoader()
- let dirty=true
- const covers=labels.map(file=>{
-  const map=loader.load('/demos/'+file+'.jpg',()=>{dirty=true})
+ // Each monitor only needs its artwork when someone approaches or selects it.
+ const covers:T.Texture[]=new Array(labels.length)
+ function prepareCover(id:number){
+  if(!labels[id]||covers[id])return
+  const map=loader.load('/demos/'+labels[id]+'.jpg',()=>{dirty=true})
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  return map
- })
+  covers[id]=map
+ }
+ // Shared project links open with this monitor already raised.
+ prepareCover(initialDisplay())
  const finish=armourMaterial()
  const deck=platform(scene,slate)
  const lift=cabinet(scene,slate,covers,id=>buildArmour(id,finish))
@@ -103,13 +135,25 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  scene.traverse(obj=>{if(obj instanceof T.Light)obj.layers.enable(1)})
  const signalId=allBays.length
  const westId=signalId+1,eastId=signalId+2,firstBoard=eastId+1
+ const firstGear=firstBoard+links.length
+ const simpleId=firstBoard+contacts.length
+ const firstTable=firstGear+gear.length
+ const clockId=firstTable+contacts.length+1
+ const carId=clockId+1+issues.length
+ const balconyId=carId+1
+ const hints=wayfinding(host,{balcony:balconyId,car:carId,computer:firstTable+contacts.length,
+  gear:firstGear,paper:clockId+1},rack.center,features.paperPositions)
+ const prompt=host.querySelector<HTMLElement>('.walk-prompt')!
+ const titles=[...displays,...suits].map(item=>item.name)
  let armour=false,turn=0,spin=0,detail=false,closeUp=0
  let transition=0,phase=0,pending:boolean|null=null
  function gallery(value:boolean){
-  if(value===armour||phase||rack.active||trip.view!=='room')return
+  if(car.active||value===armour||phase||paused||rack.active||trip.exiting||trip.view!=='room'&&!trip.exploring)return
+  // Park the case first, without pulling a walker back to the overview.
+  if(active<0&&requested>=0)raise(-1,true)
   if(active>=0){
    pending=value
-   raise(-1)
+   raise(-1,true)
    return
   }
   highlight(-1);down=null
@@ -118,65 +162,121 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  }
  function inspect(value:boolean){detail=value;dirty=true}
  const pins=Array.from(canvas.parentElement.querySelectorAll<HTMLElement>('.bay'))
- const positions=allBays.map(([x,z])=>new T.Vector3(x,.03,z))
+ const buttons=roomLabels(canvas,pins,allBays,()=>{dirty=true})
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const ray=new T.Raycaster(),pointer=new T.Vector2()
  const floor=new T.Plane(new T.Vector3(0,1,0),0)
  const panel=new T.Plane(new T.Vector3(0,0,1),3.24)
- const hit=new T.Vector3(),projected=new T.Vector3()
- const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp
+ const hit=new T.Vector3()
+ const {clamp,lerp,smoothstep}=T.MathUtils
  const smooth=(x:number)=>x*x*(3-2*x)
- let down:{pointerId:number,x:number,y:number,startX:number,startY:number,angle:number,height:number,turn:number}|null=null
+ let down:{pointerId:number,x:number,y:number,startX:number,startY:number,angle:number,height:number,turn:number,skipTap:boolean}|null=null
  let frame=0,last=0,elapsed=0,yaw=0,pitch=0,zoom=1,hover=-1,paused=false
  let active=-1,requested=-1,progress=0,ready=false,firstFrame=true
+ let workstation=0,deskOpen=false,seatedAt=0
+ let deskComplete:(()=>void)|undefined
+ if(saved){
+  trip.restore(saved.trip)
+  ;({yaw,pitch,zoom,armour,spin,lamp}=saved)
+  brightness=Number(lamp);turn=spin
+  water.layout(armour);deck.animate(1,armour)
+ }
  const aim=new T.Vector3(),target=new T.Vector3(),goal=new T.Vector3()
+ // Start just inside the balcony doors, looking past the signal towards
+ // the skyline. The destination is always the live, aspect-fitted room pose.
+ const windowEye=new T.Vector3(.77,3.6,-3.65)
+ const windowAim=new T.Vector3(-1,3.95,-12.6)
+ const deskEye=new T.Vector3(consoleLayout.seatX+.04,3.09,consoleLayout.z)
+ const deskAim=new T.Vector3(consoleLayout.x+.52,2.88,consoleLayout.z)
+ const approach=new T.Vector3(deskEye.x-1.33,3.95,deskEye.z)
+ let arriving=!!arrival
  function highlight(id:number){
   if(hover===id)return
-  if(hover>=firstBoard||id>=firstBoard)boards.highlight(id-firstBoard)
+  prepareCover(id)
+  if(hover>=firstBoard||id>=firstBoard)boards.highlight(trip.view==='balcony'&&id>=firstBoard&&id<firstGear?id-firstBoard:-1)
+  preview.highlight(id===simpleId&&trip.view!=='balcony')
+  tables.highlight(id>=firstTable&&id<clockId?id-firstTable:-1)
+  prompt.classList.toggle('table-action',id>=firstTable&&id<=carId||id===simpleId&&trip.view!=='balcony')
+  prompt.classList.toggle('contact-mark',id>=firstTable&&id<firstTable+contacts.length)
   hover=id;dirty=true
+  prompt.textContent=id===balconyId?'Enjoy the view':id===carId?'Inspect Murciélago':id===clockId?'Grandfather clock':id>clockId?'Gotham Gazette · '+issues[id-clockId-1].title:id>=firstTable?tables.label(id-firstTable):
+   id>=firstBoard&&id<firstGear?'Open '+(contacts[id-firstBoard]?.[0]??'Simple View'):
+   trip.view!=='walk'||id<0?'':id>=firstGear?'Inspect '+gear[id-firstGear][0]:
+   id===signalId?'Toggle the Bat-Signal':id===active?(armour?'Inspect ':'Watch ')+titles[id]:'Raise '+titles[id]
   lift.highlight(active>=0&&id===active)
+  hints.highlight(id)
   canvas.style.cursor=id>=0?'pointer':'grab'
   pins.forEach((pin,i)=>pin.classList.toggle('marked',i===hover))
  }
  function visit(view:View){
-  if(rack.active||phase||paused||active!==requested||active>=0&&!ready)return
+  if(car.active||rack.active||paused||view!=='room'&&(phase||active!==requested||active>=0&&!ready))return
   down=null;highlight(-1);canvas.style.cursor='grab'
-  if(view==='balcony'){yaw=pitch=0;zoom=1}
+  if(view==='balcony'||view==='walk'){yaw=pitch=0;zoom=1}
   trip.visit(view);dirty=true
   canvas.focus({preventScroll:true})
  }
- function raise(id:number){
+ function raise(id:number,fromWalk=false){
+  if(car.active){if(id<0)car.close();return}
   if(rack.active){
    if(id===-1)selectGear(-1)
    return
   }
-  if(trip.view!=='room'){
+  if(trip.view!=='room'&&!(fromWalk&&trip.exploring)){
    if(id<0)visit('room')
    return
   }
   if(id===requested||phase)return
+  prepareCover(id)
   inspect(false)
   requested=id;ready=false;dirty=true
   highlight(-1);onLift(id,id===-1&&active===-1)
  }
  function selectGear(id:number){
   if(trip.view==='balcony'||phase||paused||active!==requested||active>=0&&!ready)return
+  if(trip.exploring){releaseMouse();trip.clearInput()}
   down=null;highlight(-1);rack.select(id);dirty=true
-  if(id>=0)canvas.focus({preventScroll:true})
+  if(id>=0||trip.exploring)canvas.focus({preventScroll:true})
  }
  function activate(id:number){
-  if(rack.active||trip.moving)return
+  if(car.active||rack.active||trip.moving||paused||deskOpen)return
+  if(id===balconyId){
+   clearMovement();trip.crossTo('balcony')
+   return
+  }
+  if(id===carId){
+   if(!phase&&active===requested&&(active<0||ready)){
+    releaseMouse();clearMovement();car.open();canvas.focus({preventScroll:true})
+   }
+   return
+  }
+  if(id>=firstTable){
+   releaseMouse();clearMovement();highlight(-1)
+   if(id>=clockId){
+    if(!phase&&active===requested&&(active<0||ready))action(id===clockId?'clock':id-clockId-1)
+    return
+   }
+   const index=id-firstTable
+   if(index===contacts.length)action('desk')
+   else links[index].click()
+   return
+  }
+  if(id>=firstGear){selectGear(id-firstGear);return}
   if(id>=firstBoard){releaseMouse();links[id-firstBoard]?.click();return}
   if(id===westId||id===eastId){visit(id===westId?'west':'east');return}
   if(id===signalId){lamp=!lamp;dirty=true}
-  else if(id>=0&&ready&&id===active)choose(id)
-  else if(id>=0)raise(id)
+  else if(id>=0&&ready&&id===active){
+   if(trip.exploring&&armour)visit('room')
+   choose(id)
+  }
+  else if(id>=0)raise(id,true)
  }
+ let viewWidth=-1,viewHeight=-1
  function resize(){
-  cam.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight)
-  const budget=Math.sqrt(2560000/Math.max(1,canvas.clientWidth*canvas.clientHeight))
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.55,budget))
-  renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+  const width=canvas.clientWidth,height=canvas.clientHeight
+  if(width===viewWidth&&height===viewHeight)return
+  viewWidth=width;viewHeight=height
+  cam.aspect=width/Math.max(1,height)
+  fitDisplay(renderer,canvas)
   dirty=true
  }
  const observer=new ResizeObserver(resize)
@@ -187,11 +287,16 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   if(firstFrame){
    // A visitor may already have picked a project in the still while the scene loaded.
    active=requested=initialDisplay()
+   prepareCover(active)
    ready=active>=0
    progress=ready?1:0
+   if(ready||paused)arrival?.dispose()
   }
-  const moving=trip.walking||phase>0||active!==requested||active>=0&&!ready||rack.moving||trip.moving
-  if(!dirty&&!moving&&(trip.view==='balcony'?now-last<(reduced.matches?40:16):reduced.matches||now-last<41))return
+  const entranceFrame=arriving
+  const time=arriving&&arrival?arrival.progress(now):1
+  arriving=time<1
+  const moving=car.moving||entranceFrame||trip.walking||phase>0||active!==requested||active>=0&&!ready||rack.moving||trip.moving||deskOpen||workstation>0
+  if(!dirty&&!moving&&(trip.exploring?now-last<(reduced.matches?40:16):reduced.matches||now-last<41))return
   const dt=Math.min(.145,(now-last)/1000)
   last=now;elapsed+=dt
   const mix=reduced.matches?1:1-Math.exp(-dt*(down?22:10))
@@ -238,10 +343,16 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   const arc=smooth(clamp((progress-.26)/.74,0,1))
   const pan=smooth(clamp(progress/.53,0,1))
   const narrow=cam.aspect<1
-  const opening=clamp(49/Math.min(1,cam.aspect/1.24),49,79)
-  cam.fov=opening-arc*(narrow?9:10)
+  const opening=clamp(49/Math.min(1,cam.aspect/1.46),49,79)
+  // A short acceleration off the window, then a long glide into the pool view.
+  const remaining=(1-time)**3*(1+3*time)
+  cam.fov=lerp(opening-arc*(narrow?9:10),34,remaining)
   cam.updateProjectionMatrix()
-  const distance=13.24*Math.max(1,.57/cam.aspect)
+  // Frame the outer corners of the consoles on wide screens. Keep the
+  // portrait composition and the individual display cameras unchanged.
+  const halfWidth=cam.aspect*Math.tan(T.MathUtils.degToRad(opening)/2)
+  const extra=clamp(11/halfWidth+2.15-13.24,0,4)*T.MathUtils.smoothstep(cam.aspect,.85,1.05)
+  const distance=(13.24+extra)*Math.max(1,.57/cam.aspect)
   const portrait=clamp((.69-cam.aspect)/.22,0,1)
   // Leave space for the fixed-height controls under the boots in landscape.
   const short=clamp((1110-canvas.clientHeight)/760,0,1)
@@ -250,23 +361,47 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   const finalDistance=suit?lerp(4.67,2.14,closeUp)*suitFit*size.y:
    (5.24+arc*1.05)*Math.max(1-.064*portrait,.462/cam.aspect)*size.y
   const r=lerp(distance*zoom*(1-sweep*.07),finalDistance*lerp(1,zoom,suit?.13:.27),dolly)
-  const altitude=lerp((narrow?8.54:5.96)+sweep*3.66,(suit?1.73:2.36)*size.y,dolly)+(suit?.32:.27)*arc
+  const altitude=lerp((narrow?8.54:5.96+extra*.385)+sweep*3.66,(suit?1.73:2.36)*size.y,dolly)+(suit?.32:.27)*arc
   const side=x<=0?1:-1
   const angle=lerp(yaw,(suit?0:yaw*.45)+side*(.54-(suit?.49:.39)*arc),dolly)
   const suitAim=lerp(1.551-.067*Math.min(1,short*2),2.006,closeUp)
   const follow=lerp(.22,(suit?suitAim:1.52)*size.y,pose.h)
-  target.set(x*pan,lerp((narrow?1.21:1.38)-sweep*1.32,follow,pan),z*pan)
+  target.set(x*pan,lerp((narrow?1.21:1.38+extra*.15)-sweep*1.32,follow,pan),z*pan)
   goal.set(target.x+Math.sin(angle)*r,Math.max(1,altitude+pitch*(1-dolly*(suit?1:.57))),target.z+Math.cos(angle)*r)
+  if(arriving){
+   goal.lerp(windowEye,remaining)
+   goal.x+=1.9*remaining*(1-remaining)
+   target.lerp(windowAim,remaining)
+  }
   if(trip.view!=='room')trip.aim(cam,target,goal,dt,reduced.matches)
-  if(rack.active)rack.aim(cam,target,goal,dt,reduced.matches)
-  const cameraMix=trip.cut||trip.free||!cam.position.lengthSq()?1:mix
+  const atDesk=deskOpen||workstation>0
+  if(!car.active)workstation=reduced.matches?Number(deskOpen):clamp(workstation+dt*(deskOpen?1/1.76:-1/1.09),0,1)
+  if(rack.active)rack.aim(cam,target,goal,dt,reduced.matches,1-smoothstep(workstation,0,.28))
+  if(workstation){
+   // Arc around the chair at standing height. Lower the eye only after
+   // clearing the backrest and finish looking straight at the nameplate.
+   const t=smoothstep(workstation,0,1)
+   const sit=smoothstep(workstation,.61,.98)
+   const height=lerp(goal.y,approach.y,smoothstep(workstation,0,.65))
+   goal.multiplyScalar((1-t)**2).addScaledVector(approach,2*t*(1-t)).addScaledVector(deskEye,t*t)
+   goal.y=lerp(height,deskEye.y,sit)
+   target.lerp(deskAim,smoothstep(workstation,0,.71))
+   target.y+=.38*t*(1-sit)
+   const deskFov=clamp(T.MathUtils.radToDeg(2*Math.atan(.54/cam.aspect)),78,102)
+   cam.fov=lerp(cam.fov,deskFov,smoothstep(workstation,.28,.96))
+   cam.updateProjectionMatrix()
+  }
+  car.animate(cam,target,goal,dt,reduced.matches,trip.exploring&&!trip.cut)
+  const cameraMix=car.active||atDesk||entranceFrame||trip.cut||trip.free||!cam.position.lengthSq()?1:mix
   cam.position.lerp(goal,cameraMix);aim.lerp(target,cameraMix)
   const change=cam.position.distanceTo(goal)>.001||aim.distanceTo(target)>.001||Math.abs(turn-spin)>.001||Math.abs(closeUp-zoomTarget)>.001
   if(!change){cam.position.copy(goal);aim.copy(target)}
   const power=lamp?1:0
-  brightness+=(power-brightness)*mix
+  if(arriving)brightness=power*T.MathUtils.smoothstep(time,.045,.34)
+  else brightness+=(power-brightness)*mix
   if(Math.abs(power-brightness)<.002)brightness=power
-  signal.material.opacity=.07+brightness*.93;shaft.material.opacity=brightness
+  signal.material.opacity=arriving?brightness:.07+brightness*.93
+  shaft.material.opacity=brightness
   halo.material.opacity=brightness*(hover===signalId?.85:.43)
   const waterDt=reduced.matches?0:dt
   deck.lift(active,pose.offset)
@@ -274,62 +409,95 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   const wall=waterline(x,z,pose)
   runoff.update(active,pose,wall,waterDt)
   const offset=armour?bays.length:0
-  water.update(reduced.matches?0:elapsed,(active>=0?active:hover)-offset,pose.offset,wall,dirty||change||moving||brightness!==power,waterDt)
+  water.update(reduced.matches?0:elapsed,active-offset,hover-offset,pose.offset,wall,dirty||change||moving||brightness!==power,waterDt)
   cam.lookAt(aim);cam.updateMatrixWorld()
   const outside=trip.view==='balcony'
-  lobby.visible=outside&&cam.position.z<-3
+  sound?.balcony(outside&&trip.free&&!atDesk)
+  lobby.visible=trip.exploring&&cam.position.z<10.34&&!trip.cut&&car.atGlass
+  if(lobby.visible)features.update(reduced.matches?0:elapsed)
   water.surface.visible=cam.position.z>-12.24||aim.z>cam.position.z-7
+  if(trip.view==='walk'&&trip.free&&!trip.moving&&!atDesk&&!rack.active&&!car.active&&!phase&&!paused
+   &&active===requested&&(active<0||ready)){
+   if(dirty||moving||change){
+    hints.place(cam,viewWidth,viewHeight,armour,active,lift.hit)
+    hints.highlight(hover)
+   }
+  }else hints.hide()
   if(locked()&&trip.free){
    const id=pick()
    highlight(id)
    host.classList.toggle('targeted',id>=0)
   }
   drive(dt,outside&&cam.position.z<-7)
+  sky.update(reduced.matches?0:elapsed)
   windows(reduced.matches?0:elapsed)
   boards.update(cam.position.z,reduced.matches?0:elapsed)
-  if(!rack.active&&!phase&&!outside&&(dirty||change||moving))rack.placePins(cam)
-  if(active<0&&trip.view==='room'&&(dirty||change||moving)){
-   trip.placeDoors(cam)
-   const w=canvas.clientWidth,h=canvas.clientHeight
-   const coords=positions.slice(offset,armour?positions.length:bays.length).map(pos=>{
-    projected.copy(pos).project(cam)
-    return [(1+projected.x)*.5*w,(1-projected.y)*.5*h]
-   })
-   // Compress to numbered brass studs only when the full labels collide.
-   const width=w<721?80:w<=915?125:165
-   const compact=(Math.abs(yaw)>.055||zoom>1.08||armour&&h<530)&&coords.some(([x,y],i)=>coords.some(([a,b],j)=>
-    i!==j&&Math.abs(a-x)<width&&Math.abs(b-y)<(w<=720?36:46)))
-   coords.forEach(([x,y],index)=>{
-    const i=index+offset
-    pins[i].classList.toggle('compact',compact)
-    pins[i].style.left=x+'px'
-    pins[i].style.top=y+'px'
-   })
+  if(!workstation&&(dirty||change||moving)){
+   if(!rack.active&&!phase&&!trip.exploring)rack.placePins(cam)
+   if(active<0&&trip.view==='room')buttons.place(cam)
   }
+  const tableChanged=tables.update(dt,reduced.matches,smoothstep(workstation,.15,.86))
   rack.render(renderer,cam)
-  if(firstFrame){firstFrame=false;onFirstFrame()}
-  dirty=change||brightness!==power
+  // Start the short pause on the first fully seated frame. A busy GPU can
+  // stretch the move, so the archive must wait for the rendered view.
+  if(deskComplete&&workstation===Number(deskOpen)){
+   if(!seatedAt)seatedAt=now
+   if(!deskOpen||reduced.matches||now-seatedAt>=370){
+    const complete=deskComplete
+    deskComplete=undefined
+    complete()
+   }
+  }
+  if(firstFrame){
+   firstFrame=false
+   if(arriving){
+    canvas.style.animation='none'
+    arrival?.begin()
+   }
+   onFirstFrame()
+  }
+  dirty=change||brightness!==power||tableChanged
 
  }
- frame=requestAnimationFrame(tick)
- function pick(e?:PointerEvent){
+ function cast(e?:PointerEvent){
   if(!e||locked())pointer.set(0,0)
   else{
    const rect=canvas.getBoundingClientRect()
    pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2)
   }
   ray.setFromCamera(pointer,cam)
-  if(phase||rack.active||trip.moving)return -1
+ }
+ function pick(e?:PointerEvent){
+  cast(e)
+  if(car.active||rack.active||trip.moving)return -1
   if(trip.view==='balcony'){
    const board=boards.hit(ray)
    if(board>=0)return firstBoard+board
-  }else if(trip.view!=='room')return -1
-  if(trip.view==='room'&&active<0&&ray.ray.intersectPlane(panel,hit)
-   &&Math.abs(Math.abs(hit.x)-7.584)<1.39&&hit.y>.77&&hit.y<5.34)return hit.x<0?westId:eastId
+  }else if(trip.view!=='room'&&!trip.exploring)return -1
   if(active>=0&&ready&&lift.hit(ray.ray))return active
+  if(trip.view==='walk'&&!phase){
+   const marked=hints.hit(pointer)
+   if(marked>=0)return marked
+  }
+  if(trip.view!=='balcony'){
+   const feature=features.hit(ray)
+   if(feature>=0)return clockId+feature
+   const item=tables.hit(ray)
+   if(item>=0)return firstTable+item
+   if(preview.hit(ray))return simpleId
+   if(trip.view==='walk'&&car.hit(ray.ray))return carId
+  }
+  if(phase)return -1
+  if(trip.view==='room'&&active<0&&ray.ray.intersectPlane(panel,hit)
+   &&Math.abs(Math.abs(hit.x)-rackX)<1.39&&hit.y>.77&&hit.y<5.34)return hit.x<0?westId:eastId
+  if(trip.view==='walk'){
+   const id=rack.hit(ray.ray)
+   if(id>=0)return firstGear+id
+  }
   const point=ray.intersectObject(signal)[0]
   if(point&&point.uv.distanceTo(new T.Vector2(.5,.5))<.5)return signalId
-  if(trip.view!=='room'||active>=0||!ray.ray.intersectPlane(floor,hit))return -1
+  // In first person the exposed lids stay selectable. Only activate() moves the lift.
+  if(trip.view==='balcony'||active>=0&&!(trip.view==='walk'&&ready)||!ray.ray.intersectPlane(floor,hit))return -1
   const size=footprint(armour)
   return allBays.findIndex(([x,z],i)=>(i>=bays.length)===armour&&Math.abs(hit.x-x)<1.51*size.x&&Math.abs(hit.z-z)<.57*size.z)
  }
@@ -338,38 +506,67 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
  }
  const events=new AbortController(),opts={signal:events.signal}
  const movement=['KeyW','KeyA','KeyS','KeyD']
- function clearMovement(){down=null;trip.clearInput();dirty=true}
+ function clearMovement(){down=null;trip.clearInput();highlight(-1);dirty=true}
+ // Back/forward cache restores the existing canvas without mounting Player.
+ // Replay only at the room overview so an open demo or tour keeps its place.
+ window.addEventListener('pageshow',e=>{
+  if(!e.persisted||firstFrame||paused||trip.view!=='room'||rack.active||deskOpen||
+     active>=0||requested>=0||phase)return
+  arrival?.dispose()
+  arrival=prepareArrival(host)
+  arriving=!!arrival
+  arrival?.begin()
+  dirty=true
+ },opts)
  window.addEventListener('blur',clearMovement,opts)
  document.addEventListener('visibilitychange',clearMovement,opts)
  document.addEventListener('pointerlockchange',()=>{
-  if(locked()&&(paused||trip.view!=='balcony'||trip.exiting)){releaseMouse();return}
+  if(locked()&&(car.active||paused||!trip.exploring||trip.exiting||rack.active)){releaseMouse();return}
   host.classList.toggle('looking',locked())
   host.classList.remove('targeted')
   down=null;highlight(-1);dirty=true
   if(!locked())trip.clearInput()
  },opts)
  document.addEventListener('mousemove',e=>{
-  if(paused||!locked()||!trip.free)return
+  if(car.active||paused||!locked()||!trip.free||rack.active)return
   trip.pan(-e.movementX*.00245,-e.movementY*.00245);dirty=true
  },opts)
  window.addEventListener('keydown',e=>{
-  if(paused||trip.view!=='balcony'||trip.exiting||e.ctrlKey||e.metaKey||e.altKey)return
+  if(paused||deskComplete||deskOpen||rack.active||trip.exiting||e.ctrlKey||e.metaKey||e.altKey||e.target instanceof HTMLInputElement)return
+  if(car.active){
+   if(e.target instanceof Element&&e.target.closest('.car-hud'))car.key(e)
+   return
+  }
+  if(trip.view==='room'&&movement.includes(e.code)&&!e.repeat){
+   visit('walk')
+  }
+  if(!trip.exploring)return
   if(movement.includes(e.code)){
+   // Walking resumes camera control after using a panel or the lower button.
+   if(document.activeElement!==canvas)canvas.focus({preventScroll:true})
+   if(!locked())highlight(-1)
    trip.key(e.code,true);dirty=true;e.preventDefault()
+  }else if((e.key==='1'||e.key==='2')&&!e.repeat){
+   gallery(e.key==='2');e.preventDefault()
   }else if(e.code==='KeyM'&&!e.repeat){mouseLook();e.preventDefault()}
   else if(e.code==='KeyR'&&!e.repeat){trip.faceDoor();dirty=true;e.preventDefault()}
-  else if(e.code==='KeyE'&&!e.repeat&&locked()){activate(pick());e.preventDefault()}
+  else if(e.code==='KeyG'&&trip.view==='walk'&&!e.repeat){faceGallery();e.preventDefault()}
+  else if(e.code==='KeyT'&&trip.view==='walk'&&!e.repeat){trip.faceLobby();dirty=true;e.preventDefault()}
+  else if(e.code==='KeyL'&&trip.view==='walk'&&!e.repeat){raise(-1,true);e.preventDefault()}
+  else if(e.code==='KeyE'&&!e.repeat&&locked()&&!e.defaultPrevented){activate(pick());e.preventDefault()}
  },opts)
  window.addEventListener('keyup',e=>{if(movement.includes(e.code))trip.key(e.code,false)},opts)
  canvas.addEventListener('pointerdown',e=>{
-  if(down||(!e.isPrimary&&trip.view!=='balcony')||e.button!==0)return
+  if(car.active){car.press(e);return}
+  if(down||(!e.isPrimary&&!trip.exploring)||e.button!==0)return
   if(locked())return
   canvas.setPointerCapture(e.pointerId)
-  down={pointerId:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,angle:yaw,height:pitch,turn:spin}
+  down={pointerId:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,angle:yaw,height:pitch,turn:spin,skipTap:arriving}
  },opts)
  canvas.addEventListener('pointermove',e=>{
+  if(car.active){car.drag(e);return}
   if(locked()||down&&down.pointerId!==e.pointerId)return
-  if(!down){highlight(pick(e));return}
+  if(!down){if(!arriving&&e.pointerType!=='touch')highlight(pick(e));return}
   highlight(-1);canvas.style.cursor='grabbing'
   if(rack.active){
    rack.rotate((e.clientX-down.x)*.013,(e.clientY-down.y)*.013)
@@ -387,23 +584,27 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   if(locked()&&e.button===0&&trip.free)activate(pick())
  },opts)
  canvas.addEventListener('pointerup',e=>{
+  if(car.active){cast(e);car.lift(e,ray);return}
   if(!down||down.pointerId!==e.pointerId)return
-  const tap=Math.hypot(e.clientX-down.startX,e.clientY-down.startY)<6
+  const tap=!down.skipTap&&Math.hypot(e.clientX-down.startX,e.clientY-down.startY)<6
   down=null;canvas.style.cursor='grab'
   highlight(-1)
   if(tap)activate(pick(e))
  },opts)
- canvas.addEventListener('pointercancel',()=>{down=null;highlight(-1)},opts)
+ canvas.addEventListener('pointercancel',e=>{if(car.active)car.lift(e,ray);down=null;highlight(-1)},opts)
  canvas.addEventListener('pointerleave',()=>highlight(-1),opts)
  canvas.addEventListener('wheel',e=>{
   if(e.ctrlKey)return
   e.preventDefault()
   const step=clamp(e.deltaY*.001,-.16,.16)
-  if(rack.active){rack.zoomBy(step);dirty=true}
+  if(car.active){car.zoomBy(step);dirty=true}
+  else if(rack.active){rack.zoomBy(step);dirty=true}
   else if(trip.view!=='room'){highlight(-1);trip.wheel(step);dirty=true}
   else move(yaw,pitch,zoom+step)
  },{...opts,passive:false})
  canvas.addEventListener('keydown',e=>{
+  if(paused||deskComplete||deskOpen)return
+  if(car.active){car.key(e);return}
   if(rack.active){
    switch(e.key){
     case 'ArrowLeft':rack.rotate(-.22,0);break
@@ -419,6 +620,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   }
   if(trip.view!=='room'){
    switch(e.key){
+    case 'Enter':case 'e':case 'E':if(trip.exploring)activate(pick());break
     case 'ArrowLeft':trip.pan(.15,0);break
     case 'ArrowRight':trip.pan(-.15,0);break
     case 'ArrowUp':trip.pan(0,.13);break
@@ -442,14 +644,50 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
    case 'ArrowDown':move(yaw,pitch-.5,zoom);break
    case 'Home':spin=0;move(0,0,1);break
    case 'Enter':activate(active<0?(armour?bays.length:0):active);break
-   case 's':case 'S':if(!e.repeat)activate(signalId);break
+   case 'b':case 'B':if(!e.repeat)activate(signalId);break
    default:return
   }
   e.preventDefault()
  },opts)
  canvas.addEventListener('webglcontextlost',()=>{paused=true;onLost()},opts)
- return {reset:()=>move(0,0,1),moveZoom:(step:number)=>move(yaw,pitch,zoom+step),raise,highlight,gallery,inspect,selectGear,
+ // Keep the static project picker responsive while the driver links shaders.
+ // Returning from the lounge uses the existing renderer and its program cache.
+ function start(){
+  if(!events.signal.aborted)frame=requestAnimationFrame(tick)
+ }
+ if(!shared&&renderer.extensions.has('KHR_parallel_shader_compile')){
+  renderer.compileAsync(scene,cam).then(start,start)
+ }else start()
+ function faceGallery(){
+  if(car.active||trip.view!=='walk'||rack.active||paused)return
+  clearMovement();car.approach();trip.crossTo('gallery');canvas.focus({preventScroll:true})
+ }
+ return {car,faceGallery,reset:()=>move(0,0,1),moveZoom:(step:number)=>move(yaw,pitch,zoom+step),raise,highlight,gallery,inspect,selectGear,
+  renderer,
+  faceLobby(){trip.faceLobby();dirty=true;canvas.focus({preventScroll:true})},
+  liftWalk(boarding:boolean){
+   return liftWalk(cam,'penthouse',boarding,(shot,doors,clock,seconds,finished)=>{
+    lobby.visible=true
+    features.doors(doors,!finished)
+    features.update(elapsed+seconds,clock)
+    sky.update(elapsed+seconds)
+    water.track(elapsed+seconds)
+    if(finished)elapsed+=seconds
+    renderer.render(scene,shot)
+   })
+  },
+  depart(){
+   releaseMouse();clearMovement()
+   return {car:car.settings,trip:trip.snapshot(),yaw,pitch,zoom,armour,spin,lamp}
+  },
+  desk(open:boolean,complete:()=>void){
+   if(open&&car.active)car.close()
+   deskOpen=open;deskComplete=complete;seatedAt=0
+   paused=false;sound?.pause(false);releaseMouse();clearMovement()
+  },
   lookAtSigns:(side:number)=>{trip.lookAtSigns(side);dirty=true;canvas.focus({preventScroll:true})},
+  lowerDisplay:()=>raise(-1,true),
+  faceDoor:()=>{trip.faceDoor();dirty=true;canvas.focus({preventScroll:true})},
   mouseLook,releaseMouse,stick:(dx:number,dy:number)=>{trip.stick(dx,dy);dirty=true},
   visit,resetView:(street=false)=>{trip.reset(street);dirty=true;canvas.focus({preventScroll:true})},
   zoomWall:(step:number)=>{trip.wheel(step);dirty=true},
@@ -457,19 +695,23 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   zoomGear:(step:number)=>{rack.zoomBy(step);dirty=true},
   isInspecting:()=>detail,
   pause:(value:boolean)=>{
-   paused=value;dirty=true
+   paused=value;dirty=true;sound?.pause(value)
    if(value){clearMovement();releaseMouse();highlight(-1)}
   },
-  destroy(){
-   releaseMouse();observer.disconnect();events.abort();cancelAnimationFrame(frame)
+  destroy(retainRenderer=false){
+   sound?.balcony(false);sound?.pause(true)
+   arrival?.dispose()
+   car.destroy();releaseMouse();observer.disconnect();events.abort();cancelAnimationFrame(frame)
    host.classList.remove('looking','targeted')
-   pins.forEach(pin=>pin.classList.remove('compact','marked'))
-   boards.dispose();water.dispose();deck.dispose();runoff.dispose();covers.forEach(c=>c.dispose())
+   hints.dispose();buttons.dispose();pins.forEach(pin=>pin.classList.remove('marked'))
+   sky.dispose();water.dispose();deck.dispose();runoff.dispose();covers.forEach(c=>c.dispose())
    scene.traverse(m=>{
     if(m instanceof T.Mesh||m instanceof T.Points){
-     m.geometry.dispose();m.material.map?.dispose();m.material.dispose()
+     m.geometry.dispose();m.material.map?.dispose();m.material.normalMap?.dispose()
+     m.material.lightMap?.dispose();m.material.dispose()
      if(m instanceof T.InstancedMesh)m.dispose()
     }
-   });renderer.dispose()
+   });renderer.renderLists.dispose()
+   if(!retainRenderer)renderer.dispose()
   }}
 }

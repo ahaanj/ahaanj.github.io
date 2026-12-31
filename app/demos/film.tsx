@@ -6,8 +6,8 @@ import type {Film} from './catalog'
 export const pad=(n:number)=>String(n).padStart(2,'0')
 
 // Only mount in response to a play request or a direct watch link.
-export default function FilmPlayer({film,autoplay=true,videoRef}:{
- film:Film,autoplay?:boolean,videoRef?:RefObject<HTMLVideoElement|null>
+export default function FilmPlayer({film,autoplay=true,videoRef,start=0}:{
+ film:Film,autoplay?:boolean,videoRef?:RefObject<HTMLVideoElement|null>,start?:number
 }){
  const local=useRef<HTMLVideoElement>(null)
  const video=videoRef??local
@@ -16,9 +16,10 @@ export default function FilmPlayer({film,autoplay=true,videoRef}:{
  const url='/demos/'+film.file+'.mp4'
  useEffect(()=>{
   const player=video.current!
+  if(start>0)player.currentTime=start
   if(autoplay)player.play().catch(()=>{/* Native play remains available if autoplay is blocked. */})
   return ()=>player.pause()
- },[autoplay,video])
+ },[autoplay,video,start])
  return <>
   <video ref={video} aria-label={film.name+' demo'} poster={'/demos/'+film.file+'.jpg'}
     src={url} controls playsInline preload="metadata" onError={()=>setError(true)}

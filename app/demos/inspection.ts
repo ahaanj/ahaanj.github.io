@@ -11,7 +11,7 @@ export function inspection(scene:T.Scene,objects:T.Group[],canvas:HTMLCanvasElem
   const points:T.Vector3[]=[]
   for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])
    for(const z of [bounds.min.z,bounds.max.z])points.push(new T.Vector3(x,y,z))
-  return {object,pin:pins[i],points,center:bounds.getCenter(new T.Vector3()),
+  return {object,pin:pins[i],points,hit:bounds.clone().expandByScalar(.031),center:bounds.getCenter(new T.Vector3()),
    size:bounds.getSize(new T.Vector3()),rest:object.position.clone()}
  })
  // The curved belt projects farther out from the wood than the small
@@ -47,7 +47,7 @@ export function inspection(scene:T.Scene,objects:T.Group[],canvas:HTMLCanvasElem
   wanted=index
   if(index>=0||id<0)onChange(index)
  }
- function aim(cam:T.PerspectiveCamera,target:T.Vector3,goal:T.Vector3,dt:number,instant:boolean){
+ function aim(cam:T.PerspectiveCamera,target:T.Vector3,goal:T.Vector3,dt:number,instant:boolean,backdrop:number){
   if(id!==wanted){
    progress=instant?0:Math.max(0,progress-dt/(wanted<0?.93:.55))
    if(progress===0){
@@ -87,7 +87,8 @@ export function inspection(scene:T.Scene,objects:T.Group[],canvas:HTMLCanvasElem
   // Lead with the look-at point so a side-wall selection is centred
   // before the last part of the push in.
   target.lerp(at,ease(progress,0,.72));goal.lerp(eye,approach)
-  const light=ease(progress,.775,.97)
+  // The profile shortcut can take the camera away mid-inspection.
+  const light=ease(progress,.775,.97)*backdrop
   backing.visible=light>0
   object.children.forEach(m=>m.layers.set(backing.visible?1:0))
   backing.material.opacity=light
@@ -115,6 +116,11 @@ export function inspection(scene:T.Scene,objects:T.Group[],canvas:HTMLCanvasElem
   }
  }
  return {select,aim,placePins,reset,render,
+  center:(index:number)=>entries[index].center,
+  hit(ray:T.Ray){
+   if(ray.origin.z< -2.8||ray.direction.z>=0)return -1
+   return entries.findIndex(e=>ray.intersectsBox(e.hit))
+  },
   get active(){return id>=0||wanted>=0},
   get moving(){return id!==wanted||id>=0&&progress<1},
   rotate(dx:number,dy:number){

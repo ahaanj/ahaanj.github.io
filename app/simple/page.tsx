@@ -56,7 +56,13 @@ export default function Home(){
   <span>Seeking <strong>Summer 2027<span className="glints" aria-hidden="true"><i/><i/><i/><i/><i/><i/></span></strong> internship opportunities</span>
  </p>
  <Links/>
- </section></RooftopCourt></div>
+ </section></RooftopCourt>
+ <a className="scroll-cue" href="#experience" aria-label="Scroll to experience" data-reveal="">
+  <svg aria-hidden width="32" height="32" viewBox="0 0 16 16" fill="currentColor" shapeRendering="crispEdges">
+   <path d="M7 1h2v10h1v-1h1V9h1V8h1V7h2v2h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3v-1H2V9H1V7h2v1h1v1h1v1h1v1h1Z"/>
+  </svg>
+ </a>
+ </div>
  <div className="reading">
  <section id="experience"><h2>Experience</h2><Experience/></section>
  <section id="projects"><h2>Selected projects</h2><a href="/" className="all">Explore Jacob Tower <Icon name="Arrow"/></a><ProjectList/>

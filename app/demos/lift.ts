@@ -53,7 +53,7 @@ export function cabinet(scene:T.Scene,stone:T.Texture,covers:T.Texture[],createS
  }
  box(0,1.61,.043,2.586,1.506,.081,metal,.034)
  box(0,1.61,.092,2.569,1.485,.031,black,.014)
- const panel=new T.MeshBasicMaterial({map:covers[0]})
+ const panel=new T.MeshBasicMaterial()
  part(new T.PlaneGeometry(2.523,1.419),panel,0,1.61,.109)
  box(0,.622,-.121,1.83,.49,.31,black,.026)
  for(let i=0;i<32;i++)box((i-15.5)*.056,.614,.055,.022,.37,.051,metal)
@@ -97,16 +97,16 @@ export function cabinet(scene:T.Scene,stone:T.Texture,covers:T.Texture[],createS
  }
  // The outer case is the tap target. Keep high-detail meshes out of
  // pointer hit testing, especially when rotating on a touch screen.
- const bounds=new T.Box3(),half=new T.Vector3()
+ const bounds=new T.Box3(),half=new T.Vector3(),entry=new T.Vector3()
  return {
-  hit(ray:T.Ray){
+  hit(ray:T.Ray,distance=Infinity){
    if(!frame.visible)return false
    half.set(1.51*enclosure.scale.x,height/2,.57*enclosure.scale.z).multiplyScalar(frame.scale.y)
    bounds.min.copy(frame.position).setY(0)
    bounds.min.x-=half.x;bounds.min.z-=half.z
    bounds.max.copy(frame.position).add(half)
    bounds.max.y+=half.y
-   return ray.intersectsBox(bounds)
+   return !!ray.intersectBox(bounds,entry)&&entry.distanceTo(ray.origin)<distance
   },
   update(id:number,pose:LiftPose,turn:number){
    frame.visible=id>=0&&pose.h>0

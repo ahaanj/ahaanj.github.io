@@ -21,7 +21,7 @@ export const projectPath=(film:Film)=>'/projects/'+film.slug+'/'
 export const films:Film[]=[
  {
   name:'Keynote Study',slug:'keynote-study',file:'keynote',date:'Web app',
-  action:'Open app',url:'https://keynote-study-production.up.railway.app/',
+  source:'https://github.com/ahaanj/keynote-study',action:'Open app',url:'https://keynote-study-production.up.railway.app/',
   summary:'Turn textbook pages into study cards and practice explaining each term in your own words.',
   contribution:'I built the typing and recall exercises, textbook importer and diagram matching, then added shareable decks.',
   stack:'JavaScript · Node.js · PDF.js · Transformers.js',

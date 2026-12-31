@@ -1,6 +1,11 @@
 // A common footprint for the skyline and the buildings that carry signs.
 export const pavement=-58
-export const marquee={x:22.8,y:-14.2,z:-49.76}
+const signWidth=15.2,wall=-51,depth=10.5
+export const marquee={
+ x:22.8,y:-7.45,z:wall+2.08,width:signWidth,angle:.206,
+ height:signWidth*.625,pitch:signWidth*.625+.74,
+ wall,towerZ:wall-depth/2,towerWidth:signWidth+1.2,depth
+}
 
 export type Block=(x:number,y:number,z:number,w:number,h:number,d:number,
  style:number,left?:number,right?:number,roll?:number,hip?:number)=>void
