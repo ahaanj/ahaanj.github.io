@@ -2,7 +2,6 @@ import * as T from 'three'
 import {buildClub} from './club'
 import {distance,pathTo,screeningSeat,walk} from './lounge-layout'
 import {lookSpeed,sceneDisplay} from './display-size'
-import {walkingGuide} from './steering'
 import {entries} from './exhibits'
 import {liftWalk} from './lift-walk'
 
@@ -27,7 +26,6 @@ export function createLounge(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,o
   version=-1;dirty=true
  }
  const position={x:0,z:4.69}
- const guide=walkingGuide()
  let yaw=0,pitch=-.136,stickX=0,stickY=0,zoom=1
  const keys=new Set<string>(),abort=new AbortController(),opts={signal:abort.signal}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -40,7 +38,7 @@ export function createLounge(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,o
   hover=id;prompt.textContent=entries[id]?.name||''
   canvas.style.cursor=id<0?'grab':'pointer'
  }
- function clear(){guide.reset();keys.clear();stickX=stickY=0;down=null;mark(-1)}
+ function clear(){keys.clear();stickX=stickY=0;down=null;mark(-1)}
  const viewport=sceneDisplay(renderer)
  function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight
@@ -194,23 +192,18 @@ export function createLounge(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,o
   }
   const dt=Math.min(.086,Math.max(.001,(now-last)*.001));last=now
   if(viewport.update(now,focus<0,!!(keys.size||stickX||stickY||turned)))dirty=true
+  turned=false
   if(!dirty&&!keys.size&&!stickX&&!stickY&&!travelling)return
   if(focus>=0)follow(dt)
   else{
    const axis=(a:string,b:string)=>Number(keys.has(a))-Number(keys.has(b))
-   const turn=axis('ArrowLeft','ArrowRight'),tilt=axis('ArrowUp','ArrowDown')
-   yaw+=turn*dt*1.7
-   pitch=clamp(pitch+tilt*dt*1.32,-1.4,1.4)
+   yaw+=axis('ArrowLeft','ArrowRight')*dt*1.7
+   pitch=clamp(pitch+axis('ArrowUp','ArrowDown')*dt*1.32,-1.4,1.4)
    const x=axis('KeyD','KeyA')+stickX,z=axis('KeyS','KeyW')+stickY
-   // The lounge uses Three's Y rotation, positive to the left.
-   const motion=guide.step(-yaw,x,-z,dt,!!(turn||tilt||turned||down?.drag||stickX||stickY))
-   yaw=-motion.yaw
-   const heading=-motion.heading
    const scale=dt*3.24/Math.max(1,Math.hypot(x,z))
-   walk(position,scale*(Math.cos(heading)*x+Math.sin(heading)*z),scale*(Math.cos(heading)*z-Math.sin(heading)*x))
+   walk(position,scale*(Math.cos(yaw)*x+Math.sin(yaw)*z),scale*(Math.cos(yaw)*z-Math.sin(yaw)*x))
    look()
   }
-  turned=false
   render()
  }
  canvas.addEventListener('pointerdown',e=>{
@@ -253,10 +246,7 @@ export function createLounge(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,o
    start(ray.intersectObjects(targets,false)[0]?.object.userData.action??-1)
   }
  },opts)
- window.addEventListener('keyup',e=>{
-  keys.delete(e.code)
-  if(e.code==='KeyA'||e.code==='KeyD')guide.reset()
- },opts)
+ window.addEventListener('keyup',e=>keys.delete(e.code),opts)
  window.addEventListener('blur',clear,opts)
  document.addEventListener('visibilitychange',()=>{clear();updateCabinets()},opts)
  canvas.addEventListener('webglcontextlost',lost,opts)

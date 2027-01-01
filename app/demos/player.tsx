@@ -267,7 +267,7 @@ export default function Player({initialProject=-1}:{initialProject?:number}){
     </button>
     {view==='walk'&&<button aria-keyshortcuts="G" title="Face the car gallery (G)" onClick={()=>room.current?.faceGallery()}>Car gallery</button>}
     {here&&<>
-     <button className="walk-entry" disabled={phase>0} aria-label="Walk around" title="Walk with W/S and steer with A/D" onClick={()=>visit('walk')}>
+     <button className="walk-entry" disabled={phase>0} aria-label="Walk around" title="Walk around the penthouse with WASD" onClick={()=>visit('walk')}>
       <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
        <circle cx="14" cy="4" r="1.8"/><path d="M5 13l2-4 5-2 3 5 4 1M12 7l-2 8 5 2 2 5M10 15l-2 4-4 3"/>
       </svg>Walk
@@ -286,8 +286,8 @@ export default function Player({initialProject=-1}:{initialProject?:number}){
    <source media="(max-aspect-ratio: 6/5)" srcSet="/demos/tower-tablet.jpg"/>
    <img fetchPriority="high" src="/demos/tower.jpg" alt=""/>
   </picture>
-  <canvas ref={canvas} tabIndex={state==='ready'?0:-1} aria-label={driving?'Lamborghini Murciélago. Drag or use arrows to orbit. Pinch or use plus and minus to zoom. Home resets the view. Escape returns to the penthouse.':away?'Underground lounge. W and S to walk, A and D to steer. Arrows or drag to look, E or click to interact.':walking&&!inspecting?
-   'Jacob Tower. W and S to walk, A and D to steer. M toggles mouse look. Drag or use arrows to look around. 1 for Projects, 2 for Batsuits. T looks back. G faces the car gallery. R faces the balcony doors. Click or press E to interact. L lowers the display. Escape releases the mouse or returns to the overview.':
+  <canvas ref={canvas} tabIndex={state==='ready'?0:-1} aria-label={driving?'Lamborghini Murciélago. Drag or use arrows to orbit. Pinch or use plus and minus to zoom. Home resets the view. Escape returns to the penthouse.':away?'Underground lounge. WASD to walk, arrows or drag to look, E or click to interact.':walking&&!inspecting?
+   'Jacob Tower. WASD to walk. M toggles mouse look. Drag or use arrows to look around. 1 for Projects, 2 for Batsuits. T looks back. G faces the car gallery. R faces the balcony doors. Click or press E to interact. L lowers the display. Escape releases the mouse or returns to the overview.':
    'Jacob Tower armoury. WASD to walk. Drag or use arrow keys to orbit or rotate a suit or gadget. Press Home to reset, B to toggle the Bat-Signal or Escape to return.'}/>
   <div className="shade"/>
   <div className="walk-hints" aria-hidden/>
@@ -363,7 +363,7 @@ export default function Player({initialProject=-1}:{initialProject?:number}){
    </div>
    <div className="tools">
     {walking?<span className="rotate instructions">
-     <span className="desktop-walk"><span className="free-mouse">W/S walk · A/D steer · {outside?'R face entrance':!closed?'L lower':'T look back · G gallery'} · Drag to look</span><span className="held-mouse">WASD walk · E interact · V sound · Esc release mouse</span></span>
+     <span className="desktop-walk">WASD walk · <span className="free-mouse">{outside?'R face entrance':!closed?'L lower':'T look back · G gallery'} · Drag to look</span><span className="held-mouse">E interact · V sound · Esc release mouse</span></span>
      <span className="touch-walk">Pad to walk · Swipe to look</span>
     </span>:<span className="rotate">Select a gadget to inspect</span>}
     {outside&&<button className="look-side" aria-label="Look toward LinkedIn and email" onClick={()=>room.current?.lookAtSigns(-1)}>←</button>}
@@ -373,7 +373,7 @@ export default function Player({initialProject=-1}:{initialProject?:number}){
     {outside&&<button className="look-side" aria-label="Look toward GitHub and home" onClick={()=>room.current?.lookAtSigns(1)}>→</button>}
    </div>
    {walking?<div className="camera viewpoints">
-    <button className="lower lock" aria-keyshortcuts="M" title="Switch to manual mouse look and sidestepping (M)" onClick={()=>room.current?.mouseLook()}>Mouse look</button>
+    <button className="lower lock" aria-keyshortcuts="M" title="Toggle mouse look (M)" onClick={()=>room.current?.mouseLook()}>Mouse look</button>
     {outside?<><button className="lower" onClick={()=>room.current?.resetView(true)}>Street ↓</button>
      <button className="lower" onClick={()=>room.current?.resetView()}>Skyline ↑</button></>:<>
      {!closed?<button className="lower" onClick={()=>room.current?.lowerDisplay()}>Lower ↓</button>:
@@ -417,7 +417,7 @@ export default function Player({initialProject=-1}:{initialProject?:number}){
    {activity===null?<><div className="walk-pad" aria-hidden onPointerDown={steer} onPointerMove={steer}
      onLostPointerCapture={e=>{e.currentTarget.removeAttribute('style');journey.current?.lounge?.stick(0,0)}}/>
     <div className="club-title"><small>Jacob Tower · B1</small><h2>The lounge</h2>
-     <span className="desktop-walk">W/S walk · A/D steer · Drag to look · Click to explore</span>
+     <span className="desktop-walk">WASD to walk · Drag to look · Click to explore</span>
      <span className="touch-walk">Pad to walk · Swipe to look · Tap to explore</span></div>
     <nav aria-label="Lounge destinations">
      {([[0,'Pool'],[1,'Hoops'],[2,'Sprint'],[7,'TV'],[3,'Tower'],[4,'Batarang'],[5,'Bat-Signal'],[6,'Elevator ↑']] as const).map(([i,title])=>
