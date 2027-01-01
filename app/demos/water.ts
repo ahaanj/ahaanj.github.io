@@ -5,7 +5,7 @@ import {carriage,cycle,slots,slotWidth,type WaterState,type Waterline} from './h
 import {refraction,refractionGLSL} from './refraction'
 import {rippleField} from './ripples'
 import {paint} from './art'
-import {basin} from './floorplan'
+import {basin,carBay,overviewBack} from './floorplan'
 export {basin}
 
 export const bays=[[0,-2.86],[-3.05,-.46],[-1.97,2.19],[3.05,-.46],[1.97,2.19]]
@@ -50,10 +50,17 @@ export function pool(stone:T.Texture,random:()=>number){
   ])
  ]
  const tileStart=waterPlanes.reduce((count,plane)=>count+plane.index!.count,0)
- const ground=mergeGeometries([
-  ...waterPlanes,
+ const tiles=[
   plane(-14,-w,-8.36,13,1),plane(w,14,-8.36,13,1),
   plane(-w,w,-8.36,back,1),plane(-w,w,front,13,1)
+ ]
+ const tileEnd=tileStart+tiles.reduce((count,plane)=>count+plane.index!.count,0)
+ const ground=mergeGeometries([
+  ...waterPlanes,...tiles,
+  // Continue the tile joints out to the overview walls. Omit these two
+  // quads in first person, where the showroom has its own raised floor.
+  plane(carBay.west-.1,-14,carBay.returnZ-.2,13,1),
+  plane(carBay.west-.1,14,13,overviewBack,1)
  ])
  const common=`
   uniform float level,deck,film,surge,inlet,reach,run,progress,time,reference;
@@ -309,13 +316,13 @@ export function pool(stone:T.Texture,random:()=>number){
  const floorBounds=new T.Box3(new T.Vector3(-14,-2,-8.36),new T.Vector3(14,.4,13))
  const poolBounds=new T.Box3(new T.Vector3(-w,-2,back),new T.Vector3(w,.4,front))
  let dirty=true,mirrorPending=true,wet=true,now=0,lastMirror=-Infinity,moving=false
- function view(frustum:T.Frustum,time:number,walking:boolean){
+ function view(frustum:T.Frustum,time:number,walking:boolean,overview:boolean){
   now=time;moving=walking
   surface.visible=frustum.intersectsBox(floorBounds)
   if(!surface.visible){lastMirror=-Infinity;return}
   wet=frustum.intersectsBox(poolBounds)
-  // The last four quads are the tiled floor. They only need the mirror.
-  ground.setDrawRange(wet?0:tileStart,Infinity)
+  const start=wet?0:tileStart
+  ground.setDrawRange(start,overview?Infinity:tileEnd-start)
  }
  surface.onBeforeRender=function(...args){
   // Mirror UVs use the last reflection's world projection, so it can be

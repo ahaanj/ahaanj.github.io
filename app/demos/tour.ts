@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {marquee} from './landmarks'
+import {walkingGuide} from './steering'
 import {advance,carBay,consoleLayout,doorwayZ,floorHeight,insideStart,rackX,railView} from './floorplan'
 
 export type View='room'|'west'|'east'|'balcony'|'walk'
@@ -13,6 +14,7 @@ export function tour(canvas:HTMLCanvasElement,changed:(view:View)=>void){
  let stop:View='room',leaving=false,progress=0,side=0,from=0,to=0,cross=1
  let yaw=0,pitch=0,zoom=1,x=0,y=0
  const keys=new Set<string>()
+ const guide=walkingGuide()
  const position={x:0,z:insideStart}
  const exploring=()=>stop==='walk'||stop==='balcony'
  let vx=0,vz=0,stickX=0,stickY=0
@@ -22,19 +24,26 @@ export function tour(canvas:HTMLCanvasElement,changed:(view:View)=>void){
  let turn=1,startYaw=0,startPitch=0,endYaw=0,endPitch=0,startZ=0,endZ=0
  const eye=new T.Vector3(),at=new T.Vector3()
  function clearInput(){
-  keys.clear();stickX=stickY=vx=vz=0
+  guide.reset();keys.clear();stickX=stickY=vx=vz=0
  }
  function key(code:string,pressed:boolean){
   if(pressed)keys.add(code)
-  else keys.delete(code)
+  else{
+   keys.delete(code)
+   if(code==='KeyA'||code==='KeyD')guide.reset()
+  }
  }
  function walk(dt:number,instant:boolean){
   const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'))-stickY
   const sideways=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+stickX
+  const manual=turn<1||document.pointerLockElement===canvas||!!(stickX||stickY)
+  const motion=guide.step(yaw,sideways,forward,dt,manual)
+  yaw=motion.yaw
+  const {heading}=motion
   const speed=3.98/Math.max(1,Math.hypot(forward,sideways))
   const smooth=instant?1:1-Math.exp(-16*dt)
-  vx=lerp(vx,(Math.cos(yaw)*sideways+Math.sin(yaw)*forward)*speed,smooth)
-  vz=lerp(vz,(Math.sin(yaw)*sideways-Math.cos(yaw)*forward)*speed,smooth)
+  vx=lerp(vx,(Math.cos(heading)*sideways+Math.sin(heading)*forward)*speed,smooth)
+  vz=lerp(vz,(Math.sin(heading)*sideways-Math.cos(heading)*forward)*speed,smooth)
   if(Math.abs(vx)+Math.abs(vz)<.002){vx=vz=0;return}
   advance(position,vx*dt,vz*dt)
   const next=position.z<doorwayZ?'balcony':'walk'
@@ -42,6 +51,7 @@ export function tour(canvas:HTMLCanvasElement,changed:(view:View)=>void){
   if(stop!==next){stop=next;changed(stop)}
  }
  function look(direction:number,altitude:number){
+  guide.reset()
   startZ=endZ=position.z
   startYaw=yaw;startPitch=pitch;endYaw=yaw+Math.atan2(Math.sin(direction-yaw),Math.cos(direction-yaw));endPitch=altitude;turn=0
  }
@@ -76,6 +86,7 @@ export function tour(canvas:HTMLCanvasElement,changed:(view:View)=>void){
  }
  function pan(dx:number,dy:number){
   if(exploring()){
+   if(keys.has('KeyA')||keys.has('KeyD'))guide.override()
    turn=1
    yaw-=dx
    pitch=clamp(pitch+dy,-1.49,1.06)

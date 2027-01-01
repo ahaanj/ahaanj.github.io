@@ -383,7 +383,9 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   const suitAim=lerp(1.551-.067*Math.min(1,short*2),2.006,closeUp)
   const follow=lerp(.22,(suit?suitAim:1.52)*size.y,pose.h)
   target.set(x*pan,lerp((narrow?1.21:1.38+extra*.15)-sweep*1.32,follow,pan),z*pan)
-  goal.set(target.x+Math.sin(angle)*r,Math.max(1,altitude+pitch*(1-dolly*(suit?1:.57))),target.z+Math.cos(angle)*r)
+  // Keep high portrait orbits and the platform change below the ceiling coves.
+  const eyeHeight=clamp(altitude+pitch*(1-dolly*(suit?1:.57)),1,10.12)
+  goal.set(target.x+Math.sin(angle)*r,eyeHeight,target.z+Math.cos(angle)*r)
   if(arriving){
    goal.lerp(windowEye,remaining)
    goal.x+=1.9*remaining*(1-remaining)
@@ -432,7 +434,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   frustum.setFromProjectionMatrix(projection)
   const firstPerson=trip.free&&!car.active&&!rack.active&&!atDesk
   if(display.update(now,firstPerson,moved))dirty=true
-  water.view(frustum,now,firstPerson&&moved)
+  water.view(frustum,now,firstPerson&&moved,trip.view==='room'||trip.cut)
   water.update(reduced.matches?0:elapsed,active-offset,hover-offset,pose.offset,wall,dirty||moved||change||animating||brightness!==power,waterDt)
   const outside=trip.view==='balcony'
   sound?.balcony(outside&&trip.free&&!atDesk)

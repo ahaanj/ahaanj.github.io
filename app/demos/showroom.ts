@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {axles,displayRatio,parkedAngle,parkedScale,platformTop} from './car-fit'
-import {carBay as bay} from './floorplan'
+import {carBay as bay,overviewBack} from './floorplan'
 import {alloy,assemble,fitting,honedStone,trim} from './finishes'
 import {grain} from './walnut'
 import {glow,paint} from './art'
@@ -40,18 +40,34 @@ export function showroom(scene:T.Scene,wood:T.MeshPhongMaterial,stone:T.Texture)
   const board=trim(parent,wood,px,y,pz,a,b,d)
   grain(board.geometry,.721*px+.491*pz)
  }
- // Extend the contact aisle around the end of the walnut wall.
- trim(frame,slate,-14.1,-.127,8.33,6.12,.246,5.74)
- trim(frame,ebony,-14.21,5.39,5.38,5.95,10.82,.33)
- trim(frame,ebony,bay.west-.16,5.45,8.34,.32,10.96,5.96)
+ // The overview can see around the contact wall even with the car bay hidden.
+ const aisle=new T.Group()
+ scene.add(aisle)
+ trim(aisle,slate,-14.1,-.127,8.33,6.12,.246,5.74)
+ trim(aisle,ebony,-14.21,5.39,5.38,5.95,10.82,.33)
+ trim(aisle,ebony,bay.west-.16,5.45,8.34,.32,10.96,5.96)
  for(let i=0;i<40;i++){
-  timber(frame,-11.29-i*.149,5.37,5.563,.105,10.71,.11)
-  timber(frame,bay.west,5.36,5.52+i*.142,.12,10.73,.097)
+  timber(aisle,-11.29-i*.149,5.37,5.563,.105,10.71,.11)
+  timber(aisle,bay.west,5.36,5.52+i*.142,.12,10.73,.097)
  }
  for(const y of [.09,9.74]){
-  trim(frame,bronze,-14.17,y,5.65,5.68,.05,.053)
-  trim(frame,bronze,bay.west+.09,y,8.42,.047,.05,5.64)
+  trim(aisle,bronze,-14.17,y,5.65,5.68,.05,.053)
+  trim(aisle,bronze,bay.west+.09,y,8.42,.047,.05,5.64)
  }
+ assemble(aisle)
+ // The pulled-back camera sits behind the lobby. On panoramic screens its
+ // outside rays can also see past the ends of the aisle and the opposite wall.
+ // Close that space with a single batch, leaving the glass bay clear on foot.
+ const backdrop=new T.Group()
+ scene.add(backdrop)
+ const west=bay.west-.02,east=13.94
+ const ceiling=new T.PlaneGeometry(east-west,overviewBack-11.47)
+ fitting(backdrop,ebony,ceiling,(west+east)/2,10.78,(overviewBack+11.47)/2).rotation.x=Math.PI/2
+ for(const [edge,start,sign] of [[west,front,-1],[east,14.8,1]]){
+  const wall=new T.PlaneGeometry(overviewBack-start,10.9)
+  fitting(backdrop,ebony,wall,edge,5.45,(overviewBack+start)/2).rotation.y=-sign*Math.PI/2
+ }
+ assemble(backdrop)
  const lamp=new T.MeshBasicMaterial({map:halo,opacity:.25,transparent:true,depthWrite:false,
   blending:T.AdditiveBlending,color:'#ffc68b'})
  const amber=lamp.clone();amber.opacity=.145
@@ -187,6 +203,8 @@ export function showroom(scene:T.Scene,wood:T.MeshPhongMaterial,stone:T.Texture)
   return ray.direction.z>.015&&ray.intersectPlane(frontHit,point)&&Math.abs(point.x-x)<w*.5&&point.y>.07&&point.y<h
  }
  function update(visible:boolean,travel:number,head:number,tail:number){
+  aisle.visible=travel<.39
+  backdrop.visible=!visible
   root.visible=visible
   if(!visible)return
   glass.uniforms.fade.value=1-T.MathUtils.smoothstep(travel,0,.36)

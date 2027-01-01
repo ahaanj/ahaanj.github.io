@@ -7,6 +7,8 @@ export const doorwayZ=-8.36
 export const insideStart=8.85
 // Same coordinates for the lobby opening, glass pick surface and the walking limits.
 export const carBay={x:-10.50,z:14.91,width:11.86,depth:7.56,height:5.68,front:11.13,west:-16.96,returnZ:5.58}
+// Rear extent of the walls and paving seen from the pulled-back overview.
+export const overviewBack=36
 export const railView=-14.36
 export const consoleLayout={x:10.175,z:1.36,seatX:8.84,seatZ:1.52,length:4.12,depth:1.90}
 
