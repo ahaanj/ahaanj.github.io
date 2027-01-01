@@ -688,7 +688,7 @@ export function createRoom(canvas:HTMLCanvasElement,labels:string[],choose:(inde
   if(car.active||trip.view!=='walk'||rack.active||paused)return
   clearMovement();car.approach();trip.crossTo('gallery');canvas.focus({preventScroll:true})
  }
- return {car,faceGallery,reset:()=>move(0,0,1),moveZoom:(step:number)=>move(yaw,pitch,zoom+step),raise,highlight,gallery,inspect,selectGear,
+ return {car,reset:()=>move(0,0,1),moveZoom:(step:number)=>move(yaw,pitch,zoom+step),raise,highlight,gallery,inspect,selectGear,
   renderer,
   faceLobby(){trip.faceLobby();dirty=true;canvas.focus({preventScroll:true})},
   liftWalk(boarding:boolean){

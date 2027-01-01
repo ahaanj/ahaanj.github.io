@@ -9,6 +9,10 @@ const click=async(p,name)=>{await control(p,name).click();await frame(p)}
 const press=async(p,key)=>{await p.locator('main>canvas').focus();await p.keyboard.press(key);await frame(p)}
 const visible=(p,sel)=>p.locator(sel).waitFor()
 const wait=p=>visible(p,'main[data-mode=ready]')
+const faceCar=async p=>{
+ assert.deepEqual(await p.locator('header .collection button').allInnerTexts(),['Projects','Batsuits'])
+ await press(p,'g')
+}
 const enter=async p=>{
  const {width,height}=p.viewportSize()
  await p.touchscreen.tap(width/2,height/2)
@@ -31,7 +35,7 @@ async function desktop(browser){
  await p.goto(site+'/projects/keynote-study/');await wait(p)
  await visible(p,'.overview .open:enabled')
  await click(p,'Walk around')
- await press(p,'g')
+ await faceCar(p)
  await press(p,'e')
  await visible(p,'.car-hud')
  await p.getByText(/Drag to orbit/).waitFor()
@@ -66,10 +70,10 @@ async function desktop(browser){
  await visible(p,'main[data-away=true][data-ride=""]')
  await click(p,'Elevator ↑')
  await visible(p,'main[data-away=false][data-ride=""]')
- await click(p,'Car gallery')
+ await faceCar(p)
  await enter(p);await settings(p,'1011')
  await p.reload();await wait(p)
- await click(p,'Walk around');await click(p,'Car gallery');await enter(p)
+ await click(p,'Walk around');await faceCar(p);await enter(p)
  await settings(p,'0000')
  await p.close()
  console.log('Glass selection, controls, walk position, raised project, reuse, elevator and refresh passed.')
@@ -83,7 +87,7 @@ async function phone(browser){
  await p.goto(site+'/');await wait(p);await click(p,'Walk around')
  await visible(p,'.car-retry')
  await click(p,'Overview');await visible(p,'.bay:visible >> nth=0')
- await click(p,'Walk around');await click(p,'Retry');await click(p,'Car gallery')
+ await click(p,'Walk around');await click(p,'Retry');await faceCar(p)
  await enter(p);await p.getByText(/Loading detail/).waitFor()
  await click(p,'Right door');await settings(p,'0100')
  release()

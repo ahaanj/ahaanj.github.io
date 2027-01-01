@@ -265,7 +265,6 @@ export default function Player({initialProject=-1}:{initialProject?:number}){
     <button disabled={switching} aria-pressed={armour} aria-keyshortcuts={walking?'2':undefined} onClick={()=>showSuits(true)}>
      Batsuits
     </button>
-    {view==='walk'&&<button aria-keyshortcuts="G" title="Face the car gallery (G)" onClick={()=>room.current?.faceGallery()}>Car gallery</button>}
     {here&&<>
      <button className="walk-entry" disabled={phase>0} aria-label="Walk around" title="Walk around the penthouse with WASD" onClick={()=>visit('walk')}>
       <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

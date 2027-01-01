@@ -79,7 +79,7 @@ The basement car uses the detailed coupe with its own lighting. The lighter mesh
 
 ## Glass car gallery
 
-In Walk around, choose Car gallery or press G. Click the glass or aim with E. Drag or use the arrow keys to orbit, pinch or scroll to zoom, and use Home to reset the view. The door and lamp buttons work independently. Escape returns to the same walking pose.
+In Walk around, walk over to the showroom or press G to face it. Tap or click the glass, or aim at it and press E. Drag or use the arrow keys to orbit, pinch or scroll to zoom, and use Home to reset the view. The door and lamp buttons work independently. Escape returns to the same walking pose.
 
 The static export includes both GLBs in `public/demos/garage/`. The source and adaptation credit is in [credits.txt](../../public/demos/garage/credits.txt). Only for rebuilding the assets, run `node scripts/studio/murcielago.mjs <path-to-original.glb>` from the repository root with the credited Objaverse file. The exporter checks the model ID and creates both levels of detail. The source file stays out of the site.
 
