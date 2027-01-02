@@ -1,5 +1,5 @@
 import {contacts,contactMarks,experience,education} from '../content'
-import {Header,RooftopCourt,SiteScripts} from '../site'
+import {Header,PixelAccent,RooftopCourt,SiteScripts} from '../site'
 import ProjectList from './projects'
 import './simple.css'
 
@@ -53,7 +53,7 @@ export default function Home(){
  <p data-reveal="">I'm passionate about machine learning and love building AI tools.</p>
  <p className="availability" data-reveal="">
   <svg aria-hidden="true" viewBox="0 0 10 10" width="10" height="10"><path fill="currentColor" d="M2 0h6v2h2v6H8v2H2V8H0V2h2Z"/></svg>
-  <span>Seeking <strong>Summer 2027<span className="glints" aria-hidden="true"><i/><i/><i/><i/><i/><i/></span></strong> internship opportunities</span>
+  <span>Seeking <PixelAccent>Summer 2027</PixelAccent> internship opportunities</span>
  </p>
  <Links/>
  </section></RooftopCourt>

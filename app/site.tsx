@@ -1,5 +1,9 @@
 import Script from 'next/script'
 
+export function PixelAccent({children}:{children:React.ReactNode}){
+ return <strong className="pixel-accent">{children}<span className="glints" aria-hidden="true"><i/><i/><i/><i/><i/><i/></span></strong>
+}
+
 function ThemeToggle(){
  return <button className="theme" aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode">
   <svg aria-hidden viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" strokeWidth="1.75" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -19,7 +23,9 @@ export function Header({room=false}){
     const isRoom=label==='Gameroom'
     return <a data-reveal={room?undefined:''} key={label} aria-label={label}
       aria-current={room&&isRoom?'page':undefined}
-      href={label==='Jacob Tower'?'/':isRoom?'/gameroom/':(room?'/simple/':'')+'#'+label.toLowerCase()}>{label==='Jacob Tower'?<span><span className="tower-first">Jacob </span>Tower</span>:label}</a>
+      href={label==='Jacob Tower'?'/':isRoom?'/gameroom/':(room?'/simple/':'')+'#'+label.toLowerCase()}>
+      {label==='Jacob Tower'?<PixelAccent><span className="tower-first">Jacob </span>Tower</PixelAccent>:label}
+    </a>
    })}
    <ThemeToggle/>
   </nav>

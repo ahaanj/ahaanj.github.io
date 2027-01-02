@@ -58,7 +58,7 @@ h1{
 .hero p{max-width:530px;text-wrap:pretty}
 .hero p+p{margin-top:12px}
 .hero p.availability{display:flex;align-items:baseline;gap:10px;margin-top:25px;font-size:15px;line-height:1.5;letter-spacing:-.01em}
-.availability strong{position:relative;white-space:nowrap;color:var(--accent)}
+.pixel-accent{position:relative;white-space:nowrap;color:var(--accent)}
 .glints{display:contents;--cyan:#178896}
 [data-theme="dark"] .glints{--cyan:#62e0e5}
 .glints i{display:contents}
